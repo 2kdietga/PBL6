@@ -88,10 +88,11 @@ def main():
     if mqtt_enabled and not all(os.getenv(key) for key in ('MQTT_HOST', 'MQTT_USERNAME', 'MQTT_PASSWORD')):
         logger.error('Set MQTT_HOST, MQTT_USERNAME and MQTT_PASSWORD, or RUN_MQTT=false for web-only mode.')
         return 1
-    web = [sys.executable, '-m', 'gunicorn', 'config.wsgi:application',
-           '--bind', f"0.0.0.0:{os.getenv('PORT', '8000')}",
-           '--workers', '1', '--threads', '4', '--timeout', '180',
-           '--access-logfile', '-', '--error-logfile', '-']
+    # Livecam's bounded in-memory relay requires exactly one ASGI process.
+    web = [sys.executable, '-m', 'uvicorn', 'config.asgi:application',
+           '--host', '0.0.0.0', '--port', os.getenv('PORT', '8000'),
+           '--workers', '1', '--proxy-headers', '--forwarded-allow-ips', '*',
+           '--ws-max-size', '524288', '--ws-max-queue', '2']
     mqtt = [sys.executable, '-u', 'manage.py', 'mqtt_worker'] if mqtt_enabled else None
     face = [sys.executable, '-u', 'manage.py', 'face_worker']
     services = Services(web, mqtt, face_command=face)

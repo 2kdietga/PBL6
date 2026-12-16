@@ -3,14 +3,14 @@
 ## MQTT tích hợp trong SaveLife
 
 Menu **Thiết bị** quản lý cả thông tin thiết bị và cấu hình AI. Chỉ cần **một Web
-Service**, chạy Gunicorn và MQTT worker chung dưới trình quản lý `run_services.py`:
+Service**, chạy Uvicorn ASGI và MQTT worker chung dưới trình quản lý `run_services.py`:
 
 - Build command: `bash build.sh`
 - Start command: `bash start.sh`
 - Thêm vào Environment của Web Service: `MQTT_HOST`, `MQTT_PORT=8883`,
   `MQTT_USERNAME`, `MQTT_PASSWORD`, `MQTT_CLIENT_ID=savelife-web-worker`.
 - `RUN_MQTT=true` (mặc định). Giữ một instance của Web Service.
-- Worker lỗi sẽ tự thử khởi động lại sau 5 giây; web vẫn phục vụ. Khi Gunicorn
+- Worker lỗi sẽ tự thử khởi động lại sau 5 giây; web vẫn phục vụ. Khi Uvicorn
   thoát, service dừng để Render restart; khi Render gửi SIGTERM, cả hai process
   được dừng và chờ kết thúc, tối đa 20 giây.
 - Khi rolling deploy, worker mới chờ khóa database của worker cũ được giải phóng
@@ -26,6 +26,15 @@ Nếu worker cũ crash, khóa database sẽ hết hạn sau 30 giây.
 Web Service ngủ hoặc restart thì MQTT cũng tạm ngừng; khi thức lại tự kết nối và
 đồng bộ. Chạy chung không thay đổi cơ chế ngủ của gói free.
 Chi tiết giao thức, ACL và kiểm tra kết nối: [mqtt_setup.md](mqtt_setup.md).
+
+## Livecam WebSocket
+
+Giữ build `bash build.sh` và start `bash start.sh`, deploy latest commit. Không cần
+thêm biến môi trường, Redis, service hay migration mới cho livecam. Nếu dashboard
+đang chạy Gunicorn trực tiếp, đổi Start Command sang `bash start.sh`. Chỉ chạy
+**một instance và một Uvicorn worker** vì ảnh được chuyển trong RAM của process.
+Client Pi gửi heartbeat mỗi 20 giây và chỉ truyền JPEG khi admin bật xem.
+Hướng dẫn cài/chạy Pi và nghiệm thu: [livecam_websocket.md](livecam_websocket.md).
 
 ## 1. Web Service dùng database đã có
 
@@ -76,7 +85,7 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 ## 3. Build và khởi động
 
 Build cài dependencies, gom/nén static, chạy Django check. Start chạy migration
-trước khi mở Gunicorn. Nếu migration lỗi, service không khởi động để tránh dùng
+trước khi mở Uvicorn. Nếu migration lỗi, service không khởi động để tránh dùng
 schema chưa hoàn chỉnh. Không tự seed dữ liệu, xóa database hoặc tạo mật khẩu admin.
 
 Cách này dành cho một instance demo. Khi tăng nhiều instance, chuyển migration
@@ -108,7 +117,7 @@ xe, thiết bị, phân công và loại vi phạm trên giao diện hoặc chuy
 3. Upload ảnh: xác nhận ảnh xuất hiện trên Cloudinary.
 4. Nhận diện và mở phiên lái qua Pi; đồng bộ đồng hồ Pi.
 5. Gửi vi phạm: nhận 201, xem ảnh trên web; gửi lại cùng event_id nhận 200.
-6. Kiểm tra tab Logs: access log Gunicorn và warning/error từ Django.
+6. Kiểm tra tab Logs: access log Uvicorn và warning/error từ Django.
 
 Trên Pi đặt WEB_SERVER_URL=https://<service>.onrender.com và API key thiết bị
 được cấp từ database production. Giữ dữ liệu pending khi timeout hoặc 5xx.
@@ -120,7 +129,7 @@ Trên Pi đặt WEB_SERVER_URL=https://<service>.onrender.com và API key thiế
 - Secret/env, DEBUG=false, hosts, CSRF, proxy HTTPS và cookie secure: cấu hình
   Django cho domain production và nhận đúng HTTPS qua proxy Render.
 - WhiteNoise và STATICFILES_DIRS: gom cả CSS/JS của dự án và Django admin.
-- Gunicorn: chạy WSGI production; timeout 180 giây hỗ trợ lời gọi AI/ảnh chậm.
+- Uvicorn: chạy ASGI HTTP/WebSocket trong một process để chuyển ảnh livecam.
 - Console logging: xem lỗi lưu vi phạm và dọn ảnh trong Render Logs.
 - .gitattributes: giữ shell scripts ở định dạng LF khi commit từ Windows.
 - .env.example: danh sách cấu hình mẫu, không chứa thông tin xác thực thật.
@@ -134,6 +143,12 @@ Gói free có cơ chế ngủ khi không có traffic và database có thời h�
 giới hạn hiện tại trước khi chọn cho demo hoặc lưu dữ liệu lâu dài.
 
 ## Kết quả kiểm tra chuẩn bị deploy
+
+- Livecam WebSocket: 32 test `device_control` và 3 test JavaScript đạt; đã thử
+  truyền JPEG qua Uvicorn/WebSocket thật và chạy client Pi với frame giả lập.
+  Không phát sinh migration. Chưa thử camera vật lý hoặc deployment Render thật.
+
+Các kết quả trước đợt bổ sung livecam:
 
 - collectstatic thành công; smoke check DEBUG=false đạt cho đăng nhập admin,
   chuyển HTTP sang HTTPS, static admin và CSS dự án, đọc DATABASE_URL.

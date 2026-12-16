@@ -1,7 +1,8 @@
 # Hệ thống quản lý và giám sát tài xế lái xe
 
 > **Video bằng chứng:** Pi tự upload Cloudinary rồi gửi sự kiện/video về Django.
-> Chức năng livecam đã được gỡ; MQTT chỉ phục vụ cấu hình AI và trạng thái thiết bị.
+> Livecam JPEG qua WebSocket: admin mở xem ở chi tiết thiết bị; Pi chỉ truyền khi có người xem.
+> Xem [cài Pi và deploy livecam trên Render](docs/livecam_websocket.md).
 > Xem [triển khai server](docs/video_evidence_deployment.md) và
 > [tài liệu bàn giao Raspberry Pi](docs/raspberry_pi_video.md).
 

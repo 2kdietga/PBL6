@@ -60,10 +60,11 @@ class DevicePageTests(TestCase):
         self.devices[0].refresh_from_db()
         self.assertEqual(self.devices[0].name, 'Camera R01')
 
-    def test_removed_camera_ui_and_protocol_routes_are_unavailable(self):
+    def test_websocket_camera_ui_keeps_old_http_protocol_routes_unavailable(self):
         detail = self.client.get(reverse('frontend:iot-detail', args=[self.devices[0].pk]))
-        self.assertNotContains(detail, 'live-camera')
-        self.assertNotContains(detail, 'Xem trực tiếp')
+        self.assertContains(detail, 'live-camera')
+        self.assertContains(detail, 'Xem trực tiếp')
+        self.assertContains(detail, f'/ws/livecam/view/{self.devices[0].pk}/')
         listing = self.client.get(reverse('frontend:devices'))
         self.assertNotContains(listing, 'Mở camera')
         for path in (f'/iot/{self.devices[0].pk}/live/', f'/iot/{self.devices[0].pk}/live/frame/',
