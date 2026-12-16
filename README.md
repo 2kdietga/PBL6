@@ -716,17 +716,16 @@ captured_at
 Loại:
 
 ```text
-IMAGE
 VIDEO
 ```
 
-Một Violation có thể có nhiều Evidence, gồm nhiều ảnh, video, hoặc kết hợp cả hai.
+Luồng bằng chứng hiện tại chỉ tạo video. `IMAGE` chỉ còn trong schema để giữ dữ liệu lịch sử; không còn API nhận ảnh bằng chứng hoặc hiển thị ảnh trong trang vi phạm.
 
 `captured_at` là thời điểm Evidence được ghi nhận. Không cần `created_at` cho Evidence trong Core.
 
 Evidence không cho Admin sửa/xóa trong Core. Nếu Violation bị `REJECTED`, Evidence vẫn được giữ. Chỉ khi Violation bị Admin xóa thủ công thì Evidence liên quan mới bị xóa theo.
 
-Khi tạo Violation, flow ưu tiên tạo Violation trước rồi mới upload/tạo Evidence. Nếu upload Evidence thất bại, Violation `PENDING` vẫn được giữ lại; chưa thiết kế tiếp cách bổ sung/retry Evidence ở giai đoạn này.
+Pi tự upload MP4 lên Cloudinary bằng khóa được cấu hình trên Pi, rồi gửi JSON sự kiện/video tới `POST /api/v1/device/violations/`. Django xác minh asset trước khi tạo Violation và Evidence VIDEO trong cùng transaction. Không xin quyền upload hoặc gửi ảnh. Xem [hợp đồng vi phạm video](docs/violation_api.md).
 
 Ví dụ:
 
@@ -837,7 +836,7 @@ Violation do AI tạo luôn bắt đầu ở `PENDING` và phải thuộc một 
 
 ## BR-09 — Evidence
 
-Mỗi Violation bắt buộc có ít nhất một Evidence. Evidence có hai loại `IMAGE` và `VIDEO`. File được lưu trên Cloudinary, PostgreSQL lưu metadata/reference.
+Vi phạm mới từ Pi được lưu cùng Evidence `VIDEO` sau khi xác minh video đã upload lên Cloudinary. PostgreSQL lưu metadata/reference. Admin cần có video hợp lệ để xác nhận; các bản ghi ảnh lịch sử không bị xóa.
 
 ## BR-10 — Appeal
 
@@ -1004,40 +1003,39 @@ AI
    ↓
 Phát hiện vi phạm
    ↓
-Gửi API Django
+Pi tạo MP4 và upload trực tiếp Cloudinary
+   ↓
+Gửi JSON sự kiện/video tới Django
    ↓
 Validate request
    ↓
-Đối chiếu session_id + driver_id + vehicle_id
+Đối chiếu session_id với thiết bị và xe
    ↓
-Kiểm tra DrivingSession = STARTED
+Kiểm tra thời điểm thuộc phiên (có thể nhận trễ sau khi kết thúc)
    ↓
-Tìm / tự tạo ViolationType
+Kiểm tra ViolationType đã tồn tại và video trên Cloudinary
    ↓
-Create Violation
+Tạo Violation + Evidence VIDEO trong cùng transaction
    ↓
-PENDING
-   ↓
-Upload / Create Evidence
+PENDING để admin duyệt
 ```
 
 AI request hiện tại gồm:
 
 ```text
 session_id
-driver_id
-vehicle_id
-violation_type
-severity
+event_id
+violation_code
 detected_at
-evidence
+confidence
+video (public_id, started_at, ended_at, delivery_type)
 ```
 
-`detected_at` được lấy từ AI. Không đối chiếu với `end_at` của Session.
+`detected_at` do Pi gửi, được đối chiếu với thời gian phiên và giờ server. Xem giới hạn tại [API vi phạm video](docs/violation_api.md).
 
-Nếu upload Evidence thất bại, Violation `PENDING` vẫn được giữ lại. Cơ chế bổ sung/retry Evidence sẽ quyết định sau.
+Video chưa upload hoặc chưa hợp lệ thì không tạo Violation. Pi giữ clip/job để thử lại. Không còn upload ảnh bằng chứng hoặc xin quyền upload từ Django.
 
-Core hiện tại chưa triển khai idempotency/fingerprint để chống AI gửi trùng.
+Unique `(source_device, event_id)` chống gửi trùng; request retry trả cùng vi phạm/video và không ghi đè kết quả admin duyệt.
 
 ---
 
@@ -1374,8 +1372,7 @@ PENDING
 
 Thêm:
 
-- Upload image.
-- Upload video.
+- Pi upload video trực tiếp, sau đó gửi metadata sự kiện về Django.
 - Cloudinary.
 - Evidence metadata.
 

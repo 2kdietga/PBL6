@@ -60,7 +60,7 @@ def detail_page(request, violation, form=None, appeal_form=None, appeal_review_f
                 appeal_review_form=appeal_review_form if appeal_review_form is not None else AppealReviewForm(),
                 can_appeal=not is_admin(request.user) and violation.status == 'APPROVED' and appeal is None,
                 can_review_appeal=bool(appeal and not appeal.deleted_at and appeal.status == 'PENDING' and violation.status == 'APPROVED'),
-                violation=violation, evidences=violation.evidences.all(), form=form, version=revision(violation),
+                violation=violation, evidences=violation.evidences.filter(type='VIDEO'), form=form, version=revision(violation),
                 reviews=violation.reviews.all() if is_admin(request.user) else [],
                 can_reopen=violation.status != 'PENDING' and not hasattr(violation, 'appeal'))
 

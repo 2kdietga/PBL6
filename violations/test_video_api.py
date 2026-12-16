@@ -1,98 +1,73 @@
-import json
-from datetime import date, timedelta
-from hashlib import sha256
+from datetime import timedelta
 from unittest.mock import patch
-from uuid import uuid4
 
-from django.contrib.auth.hashers import make_password
+import cloudinary.api
 from django.test import TestCase, override_settings
-from django.utils import timezone
-from accounts.models import User, DriverProfile
-from driving.models import DrivingSession
-from vehicles.models import Device, Vehicle, VehicleType, DriverVehicleAssignment
-from .models import Violation, ViolationType, Evidence, VideoUpload
+
+from accounts.models import User
+from .models import Evidence, Violation, VideoUpload
+from .test_device_api import VideoEventFixture
 
 
 @override_settings(DEVICE_API_REQUIRE_HTTPS=False, CLOUDINARY={'cloud_name': 'test', 'api_key': 'key', 'api_secret': 'secret'})
-class VideoTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user('driver')
-        driver = DriverProfile.objects.create(user=self.user, full_name='Driver', date_of_birth=date(1990, 1, 1), phone='123', address='City')
-        kind = VehicleType.objects.create(name='Truck', category='TRUCK')
-        vehicle = Vehicle.objects.create(vehicle_type=kind, license_plate='VIDEO-1')
-        self.device = Device.objects.create(vehicle=vehicle, device_code='R01', name='Pi', api_key_hash=make_password('secret'), api_key_digest=sha256(b'secret').hexdigest())
-        assignment = DriverVehicleAssignment.objects.create(driver=driver, vehicle=vehicle, start_at=timezone.now() - timedelta(hours=2))
-        session = DrivingSession.objects.create(assignment=assignment, source_device=self.device, started_at=timezone.now() - timedelta(hours=1))
-        kind = ViolationType.objects.create(code='DROWSINESS', name='Drowsy')
-        self.event = Violation.objects.create(session=session, source_device=self.device, event_id=uuid4(), violation_type=kind, severity='MEDIUM', detected_at=timezone.now() - timedelta(seconds=15))
-        self.base = f'/api/v1/device/violations/{self.event.event_id}/video/'
-        self.headers = {'HTTP_AUTHORIZATION': 'Bearer secret'}
-        self.data = {'started_at': (self.event.detected_at - timedelta(seconds=5)).isoformat(), 'ended_at': (self.event.detected_at + timedelta(seconds=10)).isoformat()}
-
-    def initiate(self, data=None):
-        return self.client.post(self.base + 'initiate/', json.dumps(self.data if data is None else data), content_type='application/json', **self.headers)
-
-    def complete(self):
-        return self.client.post(self.base + 'complete/', data='', content_type='application/octet-stream', **self.headers)
-
-    def asset(self, **extra):
-        return {'public_id': VideoUpload.objects.get().public_id, 'resource_type': 'video', 'type': 'authenticated', 'format': 'mp4', 'duration': 15, 'bytes': 1500000, 'video': {'codec': 'h264'}, 'secure_url': 'https://res.cloudinary.com/test/video/authenticated/file.mp4', **extra}
-
-    def test_upload_retry_complete_and_private_playback(self):
-        first = self.initiate()
-        self.assertEqual(first.status_code, 200, first.content)
-        fields = first.json()['data']['fields']
-        self.assertEqual(fields['type'], 'authenticated')
-        self.assertNotIn('api_secret', fields)
-        self.assertEqual(self.initiate().json()['data']['fields']['public_id'], fields['public_id'])
-        with patch('violations.video_api.cloudinary.api.resource', return_value=self.asset()) as lookup:
-            self.assertEqual(self.complete().json()['code'], 'VIDEO_READY')
-            self.assertEqual(self.complete().json()['code'], 'VIDEO_READY')
-            lookup.assert_called_once()
-        self.assertEqual(Evidence.objects.count(), 1)
-        self.assertEqual(self.initiate().json()['code'], 'VIDEO_READY')
+class VideoTests(VideoEventFixture, TestCase):
+    def test_private_playback_checks_driver_and_admin_scope(self):
+        self.assertEqual(self.send(video=self.video(delivery_type='authenticated')).status_code, 201)
+        self.assertEqual(self.lookup.call_args.kwargs['type'], 'authenticated')
         evidence = Evidence.objects.get()
-        self.client.force_login(self.user)
-        self.assertContains(self.client.get(f'/violations/{self.event.pk}/'), evidence.safe_url)
+        self.assertTrue(evidence.authenticated)
         self.assertEqual(self.client.get(evidence.safe_url).status_code, 302)
-        other = User.objects.create_user('other')
-        self.client.force_login(other)
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(f'/violations/{evidence.violation_id}/'), evidence.safe_url)
+        with patch('violations.video_api.cloudinary.utils.private_download_url', return_value='https://res.cloudinary.com/test/signed.mp4') as sign:
+            self.assertEqual(self.client.get(evidence.safe_url).status_code, 302)
+            self.assertEqual(sign.call_args.kwargs['type'], 'authenticated')
+        self.client.force_login(User.objects.create_user('other'))
         self.assertEqual(self.client.get(evidence.safe_url).status_code, 404)
+        self.client.force_login(User.objects.create_user('admin', role='ADMIN'))
+        self.assertEqual(self.client.get(evidence.safe_url).status_code, 302)
 
-    def test_auth_ownership_and_immutable_clip(self):
-        self.headers = {'HTTP_AUTHORIZATION': 'Bearer wrong'}
-        self.assertEqual(self.initiate().status_code, 401)
-        self.headers = {'HTTP_AUTHORIZATION': 'Bearer secret'}
-        self.initiate()
-        changed = {**self.data, 'started_at': (self.event.detected_at - timedelta(seconds=6)).isoformat()}
-        self.assertEqual(self.initiate(changed).status_code, 409)
-        Violation.objects.filter(pk=self.event.pk).update(source_device=None)
-        self.assertEqual(self.complete().status_code, 404)
+    def test_public_playback_uses_verified_cloudinary_url(self):
+        self.send()
+        evidence = Evidence.objects.get()
+        self.assertEqual(evidence.safe_url, self.asset()['secure_url'])
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(f'/violations/{evidence.violation_id}/'), evidence.safe_url)
 
-    def test_reject_bad_metadata(self):
-        for data in ({}, {'started_at': 'bad', 'ended_at': 'bad'}, {**self.data, 'ended_at': self.data['started_at']}, {**self.data, 'url': 'https://evil.example/video.mp4'}):
-            self.assertEqual(self.initiate(data).status_code, 400)
+    def test_no_upload_grant_or_complete_endpoints_remain(self):
+        base = f"/api/v1/device/violations/{self.payload['event_id']}/video/"
+        for suffix in ('initiate/', 'complete/'):
+            self.assertEqual(self.client.post(base + suffix, {}, **self.headers).status_code, 404)
+
+    def test_wrong_device_video_id_and_invalid_clip_time(self):
+        for video, code in [
+            (self.video(public_id='savelife/violation-videos/R02/another'), 'INVALID_VIDEO_ID'),
+            (self.video(started_at='bad'), 'INVALID_CLIP_TIME'),
+            (self.video(started_at=self.detected.isoformat(), ended_at=self.detected.isoformat()), 'INVALID_CLIP_TIME'),
+            (self.video(started_at=(self.detected + timedelta(seconds=1)).isoformat()), 'INVALID_CLIP_TIME'),
+            (self.video(delivery_type='private'), 'INVALID_PAYLOAD'),
+            (self.video(url='https://evil.example/clip.mp4'), 'INVALID_PAYLOAD'),
+        ]:
+            self.assertEqual(self.send(video=video).json()['code'], code)
+        self.lookup.assert_not_called()
+        self.assertFalse(Violation.objects.exists())
+
+    def test_reject_invalid_remote_asset_without_creating_event(self):
+        self.lookup.side_effect = None
+        for changes in ({'duration': float('nan')}, {'duration': 25}, {'bytes': 30 * 1024 * 1024},
+                        {'format': 'avi'}, {'video': {'codec': 'hevc'}}, {'type': 'authenticated'},
+                        {'resource_type': 'image'}, {'public_id': 'wrong'}, {'secure_url': 'http://example.com/clip.mp4'}):
+            with self.subTest(changes=changes):
+                self.lookup.return_value = {**self.asset(), **changes}
+                self.assertEqual(self.send().json()['code'], 'VIDEO_REJECTED')
+        self.assertFalse(Violation.objects.exists())
+        self.assertFalse(Evidence.objects.exists())
         self.assertFalse(VideoUpload.objects.exists())
 
-    def test_reject_invalid_remote_asset(self):
-        self.initiate()
-        for changes in ({'duration': float('nan')}, {'bytes': 30 * 1024 * 1024}, {'format': 'avi'}, {'video': {'codec': 'hevc'}}, {'type': 'upload'}):
-            with patch('violations.video_api.cloudinary.api.resource', return_value=self.asset(**changes)):
-                self.assertEqual(self.complete().status_code, 422)
-        self.assertFalse(Evidence.objects.exists())
-
-    def test_storage_failure_retry(self):
-        self.initiate()
-        with patch('violations.video_api.cloudinary.api.resource', side_effect=RuntimeError('offline')):
-            self.assertEqual(self.complete().status_code, 503)
-        self.assertEqual(VideoUpload.objects.get().state, 'pending')
-
-    def test_revoke_key_during_remote_verification(self):
-        self.initiate()
-        asset = self.asset()
-        def revoke(*args, **kwargs):
-            Device.objects.filter(pk=self.device.pk).update(api_key_digest=None)
-            return asset
-        with patch('violations.video_api.cloudinary.api.resource', side_effect=revoke):
-            self.assertEqual(self.complete().status_code, 401)
-        self.assertFalse(Evidence.objects.exists())
+    def test_missing_remote_video_is_retryable(self):
+        self.lookup.side_effect = cloudinary.api.NotFound('not uploaded')
+        response = self.send()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['code'], 'VIDEO_NOT_UPLOADED')
+        self.assertEqual(response.json()['retry_after_seconds'], 10)
+        self.assertFalse(Violation.objects.exists())

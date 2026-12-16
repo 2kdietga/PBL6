@@ -27,7 +27,7 @@ class ViolationTests(TestCase):
         cls.session = DrivingSession.objects.create(assignment=assignment, started_at=timezone.now())
         cls.kind = ViolationType.objects.create(code='PHONE_USAGE', name='Sử dụng điện thoại')
         cls.violation = Violation.objects.create(session=cls.session, violation_type=cls.kind, severity='HIGH', detected_at=timezone.now())
-        cls.evidence = Evidence.objects.create(violation=cls.violation, type='IMAGE', url='https://example.com/evidence.jpg', captured_at=timezone.now())
+        cls.evidence = Evidence.objects.create(violation=cls.violation, type='VIDEO', url='https://example.com/evidence.mp4', captured_at=timezone.now())
 
     def url(self, name, *args):
         return reverse('frontend:' + name, args=args)
@@ -75,7 +75,7 @@ class ViolationTests(TestCase):
         self.violation.refresh_from_db()
         self.evidence.refresh_from_db()
         self.assertEqual(self.violation.status, 'PENDING')
-        self.assertEqual(self.evidence.url, 'https://example.com/evidence.jpg')
+        self.assertEqual(self.evidence.url, 'https://example.com/evidence.mp4')
 
     def test_admin_link_review_still_uses_validated_web_flow(self):
         self.admin.is_staff = self.admin.is_superuser = True
@@ -142,6 +142,17 @@ class ViolationTests(TestCase):
         self.assertEqual(self.violation.status, 'PENDING')
         self.assertEqual(self.violation.severity, 'HIGH')
         self.assertEqual(self.violation.admin_note, '')
+
+    def test_legacy_image_is_preserved_but_not_displayed_or_used_for_approval(self):
+        self.client.force_login(self.admin)
+        self.evidence.delete()
+        legacy = Evidence.objects.create(violation=self.violation, type='IMAGE',
+            url='https://example.com/legacy-image.jpg', captured_at=timezone.now())
+        self.assertNotContains(self.client.get(self.url('violation-detail', self.violation.pk)), legacy.url)
+        self.assertContains(self.review(), 'Cần có ít nhất một bằng chứng video')
+        self.violation.refresh_from_db()
+        self.assertEqual(self.violation.status, 'PENDING')
+        self.assertTrue(Evidence.objects.filter(pk=legacy.pk).exists())
 
     def test_reject_reopen_preserves_evidence(self):
         self.client.force_login(self.admin)

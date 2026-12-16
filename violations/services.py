@@ -40,9 +40,9 @@ def review_violation(pk, data, reviewer):
     if not form.is_valid():
         return form
     if action == 'approve':
-        evidences = list(violation.evidences.select_for_update())
+        evidences = list(violation.evidences.select_for_update().filter(type='VIDEO'))
         if not evidences:
-            form.add_error(None, 'Cần có ít nhất một bằng chứng trước khi xác nhận vi phạm.')
+            form.add_error(None, 'Cần có ít nhất một bằng chứng video trước khi xác nhận vi phạm.')
             return form
         for evidence in evidences:
             try:

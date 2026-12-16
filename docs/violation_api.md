@@ -1,107 +1,107 @@
-# Raspberry Pi gửi vi phạm AI
+# Raspberry Pi gửi vi phạm với bằng chứng video
 
-Video được gửi bổ sung bằng API riêng sau khi sự kiện/ảnh đã được ACK.
-Xem [bàn giao Raspberry Pi: live và video](raspberry_pi_video.md) và
-[triển khai máy chủ video](live_video_deployment.md). API JPEG bên dưới giữ nguyên.
+Luồng hiện tại chỉ nhận **video**. Pi tự upload MP4 lên Cloudinary bằng cấu hình
+Cloudinary trên Pi, sau đó báo sự kiện về Django. Không gửi JPEG, không xin quyền
+upload, không có bước `video/initiate/` hoặc `video/complete/`.
 
-Đã triển khai `POST /api/v1/device/violations/`. Vi phạm mới có trạng thái
-`PENDING`, mức độ `MEDIUM`, hiển thị ngay trong danh sách Vi phạm hiện có để admin
-xem ảnh và xác nhận/từ chối. Đây là vi phạm AI, không phải lỗi camera/model.
-
-## Chuẩn bị
-
-- Chạy `python manage.py migrate`.
-- Cấu hình Cloudinary phía server; dùng API key thiết bị hiện có.
-- Mở phiên qua `sessions/start/`, giữ `session_id` trả về.
-- Tạo mã loại vi phạm trên web, ví dụ `DROWSINESS`. Mã phải khớp chính xác.
-
-## Request
-
-Header `Authorization: Bearer <device-api-key>`. `X-Request-ID` là UUID tùy chọn,
-chỉ dùng đối chiếu request, không chống trùng.
-
-Gửi multipart với đúng các trường sau:
-
-| Trường | Nội dung |
-|---|---|
-| event_id | UUID riêng cho mỗi sự kiện; giữ nguyên khi gửi lại |
-| session_id | ID phiên do chính thiết bị mở, thuộc xe hiện tại |
-| violation_code | Mã loại vi phạm đã có trong database |
-| detected_at | ISO 8601 có múi giờ, thời điểm AI phát hiện |
-| confidence | Số hữu hạn từ 0 đến 1 |
-| image | Một JPEG, MIME image/jpeg, tối đa 2 MiB và 1920×1080 |
-
-Không gửi driver_id, vehicle_id, status, severity hoặc URL ảnh. Tổng request
-không quá 2 MiB + 16 KiB, phải có Content-Length. Thư viện requests tự đặt các
-header multipart; không tự đặt Content-Type.
-
-Thời điểm được lệch tối đa 3 phút trước lúc mở phiên hoặc sau lúc kết thúc phiên,
-không cũ quá 24 giờ và không nhanh hơn server quá 3 phút.
-Phiên đã kết thúc vẫn nhận nếu thời điểm vi phạm nằm trong khoảng cho phép này.
-Vẫn nhận bằng chứng khi thiết bị chuyển sang bảo trì hoặc xe ngừng hoạt động;
-token phải còn hiệu lực, thiết bị phải còn thuộc xe của phiên.
-
-## Ví dụ Pi
-
-```python
-import os
-from datetime import datetime, timezone
-from uuid import uuid4
-import requests
-
-# Tạo một lần khi phát hiện sự kiện, lưu cùng ảnh để có thể gửi lại.
-event = {
-    'event_id': str(uuid4()),
-    'session_id': 120,  # ID thực tế từ sessions/start/
-    'violation_code': 'DROWSINESS',
-    'detected_at': datetime.now(timezone.utc).isoformat(),
-    'confidence': 0.94,
-}
-with open('evidence.jpg', 'rb') as image:
-    response = requests.post(
-        os.environ['WEB_SERVER_URL'].rstrip('/') + '/api/v1/device/violations/',
-        headers={'Authorization': 'Bearer ' + os.environ['DEVICE_API_KEY']},
-        data=event,
-        files={'image': ('evidence.jpg', image, 'image/jpeg')},
-        timeout=(5, 90),
-        allow_redirects=False,
-    )
-result = response.json()
-print(response.status_code, result)
+```text
+AI phát hiện → Pi tạo MP4 → Pi upload Cloudinary → Pi POST JSON Django
+                                                       ↓
+                                      Kiểm tra video → lưu Violation + Evidence
+                                                       ↓
+                                             Admin xem và xác nhận
 ```
 
-Trong vòng điều khiển Pi, bắt `requests.RequestException` và `ValueError` (response
-không phải JSON). Mất mạng/5xx: giữ nguyên event_id, metadata và ảnh để gửi lại;
-không tạo UUID mới cho lần thử lại. Cảnh báo tại chỗ không cần chờ server.
+## 1. Upload trên Pi
 
-## Response
+- Tạo `event_id` UUID một lần, giữ nguyên khi retry.
+- MP4/H.264, tối đa 20 MiB và 30 giây; clip phải chứa thời điểm phát hiện.
+- Public ID được Pi tự tính, không cần hỏi server:
+  `savelife/violation-videos/<DEVICE_CODE>/<event_id>`.
+- SDK: `resource_type='video'`, `overwrite=False`, `allowed_formats=['mp4']`.
+- `type='upload'` mặc định; hoặc `type='authenticated'` để dùng playback có quyền.
+- Gửi đúng `delivery_type` tương ứng trong JSON bên dưới.
+- Dùng cùng tài khoản Cloudinary với cấu hình backend.
 
-Envelope chung gồm ok/code/message/request_id/server_time/action/retry_after_seconds/data.
+Tham khảo [Cloudinary Python SDK](https://cloudinary.com/documentation/django_image_and_video_upload).
+Các khóa Cloudinary nằm trong cấu hình Pi và Django, không gửi trong JSON sự kiện.
 
-| HTTP | Code | Ý nghĩa |
+## 2. Báo sự kiện sau khi upload thành công
+
+`POST /api/v1/device/violations/`
+
+Headers:
+
+```http
+Authorization: Bearer <DEVICE_API_KEY>
+Content-Type: application/json
+```
+
+Body tối đa 8 KiB, đúng sáu trường cấp ngoài:
+
+```json
+{
+  "event_id": "55bd1ba8-2577-4b51-81ab-d90685ed8a34",
+  "session_id": 120,
+  "violation_code": "DROWSINESS",
+  "detected_at": "2026-12-16T08:00:05Z",
+  "confidence": 0.94,
+  "video": {
+    "public_id": "savelife/violation-videos/R01/55bd1ba8-2577-4b51-81ab-d90685ed8a34",
+    "started_at": "2026-12-16T08:00:00Z",
+    "ended_at": "2026-12-16T08:00:15Z",
+    "delivery_type": "upload"
+  }
+}
+```
+
+- `session_id`: JSON integer, phiên được server cấp và thuộc đúng thiết bị/xe.
+- `confidence`: JSON number hữu hạn trong [0,1].
+- `violation_code`: mã loại vi phạm đã được tạo trong database.
+- Timestamp ISO 8601 có múi giờ. Clip chứa `detected_at`, dài tối đa 30 giây.
+- Sự kiện mới không cũ quá 24 giờ, không nhanh hơn server quá 3 phút; cho phép
+  lệch tối đa 3 phút trước/sau phiên lái. Phiên đã kết thúc vẫn nhận trong khoảng này.
+- `delivery_type` có thể bỏ qua, mặc định `upload`.
+- Không gửi URL video tùy ý, file ảnh, file video, driver_id, vehicle_id hoặc trạng thái duyệt.
+
+Django đọc asset bằng Cloudinary Admin API, kiểm tra public ID, delivery type,
+MP4/H.264, thời lượng, dung lượng và URL HTTPS. Thời lượng thực tế được lệch tối
+đa 2 giây so với metadata clip. Chỉ khi hợp lệ mới tạo Violation, Evidence VIDEO
+và VideoUpload ready trong cùng transaction. Video không đi qua Django.
+
+## 3. Response và retry
+
+Giữ envelope thiết bị `ok/code/message/request_id/server_time/action/retry_after_seconds/data`.
+
+| HTTP | Code | Xử lý |
 |---|---|---|
-| 201 | VIOLATION_RECORDED | Đã lưu cả vi phạm PENDING và ảnh |
-| 200 | EVENT_ALREADY_RECORDED | Trả ID và trạng thái hiện tại của sự kiện đã lưu |
-| 400 | INVALID_PAYLOAD | Sai/thiếu/thừa trường hoặc sai kiểu dữ liệu |
-| 401 | DEVICE_UNAUTHORIZED | Token sai hoặc đã thu hồi |
-| 404 | SESSION_NOT_FOUND | Không có phiên thuộc thiết bị và xe hiện tại |
-| 409 | DEVICE_ASSIGNMENT_CHANGED | Thiết bị đổi xe trong lúc xử lý |
-| 411 | CONTENT_LENGTH_REQUIRED | Thiếu độ dài request |
-| 413 | IMAGE_TOO_LARGE | Quá giới hạn ảnh/request |
-| 415 | INVALID_IMAGE / MULTIPART_REQUIRED | Ảnh hỏng/sai định dạng hoặc sai loại request |
-| 422 | INVALID_EVENT_TIME / UNKNOWN_VIOLATION_CODE | Sai thời điểm hoặc mã vi phạm |
-| 503 | STORAGE_UNAVAILABLE | Không lưu được ảnh; thử lại sau 5 giây |
-| 503 | DATABASE_UNAVAILABLE | Chưa lưu được dữ liệu; gửi lại cùng event_id sau 5 giây |
+| 201 | VIOLATION_RECORDED | Đã lưu vi phạm PENDING và video |
+| 200 | EVENT_ALREADY_RECORDED | Đã nhận trước đó; không tạo bản ghi trùng |
+| 400 | INVALID_PAYLOAD / INVALID_VIDEO_ID / INVALID_CLIP_TIME | Sửa metadata hoặc public ID |
+| 401 | DEVICE_UNAUTHORIZED | Kiểm tra khóa thiết bị |
+| 404 | SESSION_NOT_FOUND | Kiểm tra phiên lái và thiết bị/xe |
+| 409 | VIDEO_NOT_UPLOADED | Chưa có asset; kiểm tra upload rồi retry sau ít nhất 10 giây |
+| 409 | EVENT_CONFLICT | Không đổi clip, confidence, phiên hoặc thời điểm của event đã nhận |
+| 413 | PAYLOAD_TOO_LARGE | JSON vượt 8 KiB |
+| 415 | JSON_REQUIRED | Đổi multipart/ảnh sang JSON video |
+| 422 | INVALID_EVENT_TIME / UNKNOWN_VIOLATION_CODE / VIDEO_REJECTED | Giữ job lỗi để kiểm tra |
+| 503 | STORAGE_UNAVAILABLE / DATABASE_UNAVAILABLE | Giữ job và retry theo backoff |
 
-Khi tạo mới: `data = {"violation_id": 501, "status": "PENDING"}`.
-Khi gửi lại, server trả bản ghi cũ, không sửa dữ liệu kể cả admin đã duyệt.
-Không tái sử dụng event_id cho sự kiện khác. Constraint theo thiết bị/event_id
-và khóa database ngăn tạo trùng. Lỗi DB sau upload được rollback và dọn ảnh mới;
-crash hoặc dọn ảnh thất bại có thể để lại ảnh mồ côi cần đối soát.
+`data` thành công:
 
-## Kiểm thử
+```json
+{"violation_id": 501, "status": "PENDING", "evidence_id": 502, "video_state": "ready"}
+```
 
-`python manage.py test violations driving --settings=config.test_settings --noinput`
+Outbox trên Pi giữ event, file gốc, timestamps, public ID, delivery type và trạng
+thái upload/notification. Upload đã xong nhưng mất ACK từ Django: gọi lại cùng
+JSON, không cần upload lại MP4. Nếu mất phản hồi Cloudinary, retry cùng public ID
+và `overwrite=False`. Không đổi event_id và không dựng clip khác cho cùng event.
+Chỉ dọn file theo retention sau khi nhận 200/201 và lưu trạng thái DONE bền vững.
 
-Test dùng SQLite trong RAM và mock Cloudinary. Cần nghiệm thu riêng Pi thật,
-Cloudinary thật và các request đồng thời trên PostgreSQL. Heartbeat chưa triển khai.
+Web giữ nguyên quyền xem vi phạm. Video `upload` được phát từ URL Cloudinary;
+video `authenticated` đi qua `/evidence/<id>/play/` để kiểm tra quyền và cấp URL
+có hạn 5 phút. Public video vẫn truy cập được bởi người có URL.
+
+Các bản ghi ảnh lịch sử không bị xóa khỏi database, nhưng trang vi phạm và quy
+trình xác nhận mới chỉ sử dụng video. Không có API tạo bằng chứng ảnh mới.

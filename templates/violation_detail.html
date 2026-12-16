@@ -18,18 +18,16 @@
   </div>
 </section>
 <section class="card">
-  <div class="card-header"><h2>Bằng chứng</h2></div>
-  {% if violation.video_upload %}<p class="notice">{{ violation.video_upload.get_state_display }}{% if violation.video_upload.state == 'pending' %} · Tải lại trang để cập nhật.{% endif %}</p>{% endif %}
+  <div class="card-header"><h2>Video bằng chứng</h2></div>
   <div class="card-body evidence-grid">
     {% for evidence in evidences %}
     <figure class="evidence-item">
       {% if evidence.safe_url %}
-        {% if evidence.type == 'IMAGE' %}<a href="{{ evidence.safe_url }}" target="_blank" rel="noopener noreferrer"><img src="{{ evidence.safe_url }}" alt="Bằng chứng vi phạm VP-{{ violation.pk }}" loading="lazy" referrerpolicy="no-referrer"></a>
-        {% elif evidence.type == 'VIDEO' %}<video controls preload="metadata" src="{{ evidence.safe_url }}">Trình duyệt không hỗ trợ phát video.</video>{% endif %}
+        <video controls playsinline preload="metadata" src="{{ evidence.safe_url }}">Trình duyệt không hỗ trợ phát video.</video>
         <figcaption>{{ evidence.get_type_display }} · {{ evidence.captured_at|date:'d/m/Y H:i:s' }} · <a href="{{ evidence.safe_url }}" target="_blank" rel="noopener noreferrer">Mở bằng chứng ↗</a></figcaption>
       {% else %}<p>Đường dẫn bằng chứng không hợp lệ.</p>{% endif %}
     </figure>
-    {% empty %}<p class="empty">Chưa có bằng chứng cho vi phạm này.</p>{% endfor %}
+    {% empty %}<p class="empty">Chưa có video bằng chứng cho vi phạm này.</p>{% endfor %}
   </div>
 </section>
 </div><div>

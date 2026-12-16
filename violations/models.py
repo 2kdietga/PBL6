@@ -72,6 +72,7 @@ class Violation(models.Model):
 
 class Evidence(models.Model):
     class Type(models.TextChoices):
+        # Kept only for historical rows. The device API and review UI use VIDEO.
         IMAGE = 'IMAGE', 'Ảnh'
         VIDEO = 'VIDEO', 'Video'
 
@@ -103,6 +104,8 @@ class Evidence(models.Model):
 
 
 class VideoUpload(models.Model):
+    # New direct uploads are recorded atomically as ready; pending/failed remain
+    # readable for historical data from the retired initiate/complete protocol.
     violation = models.OneToOneField(Violation, on_delete=models.CASCADE, related_name='video_upload')
     public_id = models.CharField(max_length=255, unique=True)
     state = models.CharField(max_length=16, default='pending', choices=[('pending', 'Chờ tải video'), ('ready', 'Video sẵn sàng'), ('failed', 'Video không hợp lệ')])

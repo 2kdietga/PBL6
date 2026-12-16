@@ -264,18 +264,24 @@ table(['Ca thử', 'Kết quả cần thấy'], [
 ], [4100, 5538])
 page()
 
-heading('8 Chuẩn bị bước gửi vi phạm sau session')
-para('Phần này là thiết kế tương lai, chưa có trong route server tại thời điểm 25/10/2026. Nhóm Pi có thể chuẩn bị cấu trúc dữ liệu nhưng không gọi để kiểm thử như API đã hoạt động.')
-sub('Vi phạm kèm ảnh')
-para('Dự kiến POST violations/ dạng multipart: event_id UUID giữ nguyên khi retry, session_id do server cấp, violation_code theo catalog, detected_at có timezone, confidence và file image JPEG. Không gửi từng frame; gom một đợt hành vi thành một sự kiện.')
+heading('8 Gửi vi phạm video sau session')
+para('Luồng hiện tại chỉ dùng video. Pi tự tạo MP4 và upload trực tiếp Cloudinary bằng cấu hình trên Pi; sau đó gửi JSON tới POST /api/v1/device/violations/. Không gửi JPEG hoặc xin quyền upload từ Django.')
+sub('Vi phạm kèm video đã upload')
+para('event_id UUID giữ nguyên khi retry. Public ID do Pi tự tính: savelife/violation-videos/<DEVICE_CODE>/<event_id>, resource_type=video, overwrite=false. Clip MP4/H.264 tối đa 20 MiB, 30 giây và chứa detected_at. Chi tiết: docs/violation_api.md và docs/raspberry_pi_video.md.')
 code('''{
   "event_id": "c5e15bac-956e-45e2-913a-25ad82748001",
   "session_id": 120,
   "violation_code": "DROWSINESS",
   "detected_at": "2026-10-25T12:05:00Z",
-  "confidence": 0.94
+  "confidence": 0.94,
+  "video": {
+    "public_id": "savelife/violation-videos/R01/c5e15bac-956e-45e2-913a-25ad82748001",
+    "started_at": "2026-10-25T12:04:55Z",
+    "ended_at": "2026-10-25T12:05:10Z",
+    "delivery_type": "upload"
+  }
 }''', 'json')
-para('Ví dụ chỉ thể hiện phần text, file image đi kèm multipart. Mã loại và giới hạn bằng chứng sẽ chốt khi triển khai. Dữ liệu AI tạo vi phạm PENDING để admin duyệt, không tự coi là vi phạm đã xác nhận.')
+para('Đây là toàn bộ body JSON; không đính kèm file. Django kiểm tra video trên Cloudinary rồi lưu vi phạm PENDING cùng bằng chứng trong một transaction. Upload xong nhưng mất ACK: gửi lại cùng JSON, không cần upload lại MP4.')
 sub('Heartbeat và lỗi thiết bị')
 para('Dự kiến POST heartbeat/ mỗi 30 giây với camera_ok, model_ok, error_message. Lỗi camera/model là lỗi kỹ thuật, không phải vi phạm tài xế. Hiện server chưa nhận heartbeat, chưa tự đánh giá mất kết nối theo chu kỳ này.')
 code('{"camera_ok": false, "model_ok": true,\n "error_message": "Không đọc được camera"}', 'json')

@@ -1,33 +1,33 @@
+import json
 from datetime import date, timedelta
 from hashlib import sha256
-from io import BytesIO
 from unittest.mock import patch
 from uuid import uuid4
 
-from PIL import Image
+import cloudinary.api
 from django.contrib.auth.hashers import make_password
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
-from accounts.media_services import MediaError
 from accounts.models import User, DriverProfile
 from driving.models import DrivingSession
 from vehicles.models import Device, Vehicle, VehicleType, DriverVehicleAssignment
-from .models import Violation, ViolationType, Evidence
+from .models import Violation, ViolationType, Evidence, VideoUpload
 
 
-@override_settings(DEVICE_API_REQUIRE_HTTPS=False)
-class DeviceViolationTests(TestCase):
+class VideoEventFixture:
     def setUp(self):
-        user = User.objects.create_user('pi-driver')
-        driver = DriverProfile.objects.create(user=user, full_name='Driver',
+        super().setUp()
+        self.user = User.objects.create_user('pi-driver')
+        driver = DriverProfile.objects.create(user=self.user, full_name='Driver',
             date_of_birth=date(1990, 1, 1), phone='123', address='City')
         kind = VehicleType.objects.create(name='Truck', category='TRUCK')
         vehicle = Vehicle.objects.create(vehicle_type=kind, license_plate='PI-TEST')
-        self.device = Device.objects.create(vehicle=vehicle, device_code='PI', name='Pi',
+        self.device = Device.objects.create(vehicle=vehicle, device_code='R01', name='Pi',
             api_key_hash=make_password('secret'), api_key_digest=sha256(b'secret').hexdigest())
         assignment = DriverVehicleAssignment.objects.create(driver=driver, vehicle=vehicle,
             start_at=timezone.now() - timedelta(hours=2))
@@ -36,36 +36,55 @@ class DeviceViolationTests(TestCase):
         ViolationType.objects.create(code='DROWSINESS', name='Buồn ngủ')
         self.url = reverse('device-api:violation-record')
         self.headers = {'HTTP_AUTHORIZATION': 'Bearer secret'}
-        self.payload = dict(event_id=str(uuid4()), session_id=str(self.session.pk),
-            violation_code='DROWSINESS', detected_at=timezone.now().isoformat(), confidence='0.94')
-        output = BytesIO()
-        Image.new('RGB', (640, 360)).save(output, 'JPEG')
-        self.jpeg = output.getvalue()
-        self.upload = self.enterContext(patch('violations.device_api.upload_image',
-            return_value=('https://example.com/evidence.jpg', 'unique-id')))
-        self.cleanup = self.enterContext(patch('violations.device_api.delete_images'))
+        self.detected = timezone.now() - timedelta(seconds=15)
+        self.payload = dict(event_id=str(uuid4()), session_id=self.session.pk,
+            violation_code='DROWSINESS', detected_at=self.detected.isoformat(), confidence=0.94)
+        self.lookup = self.enterContext(patch('violations.video_api.cloudinary.api.resource', side_effect=self.asset))
+
+    def video(self, event_id=None, detected=None, **extra):
+        detected = detected or self.detected
+        return {'public_id': f"savelife/violation-videos/R01/{event_id or self.payload['event_id']}",
+                'started_at': (detected - timedelta(seconds=5)).isoformat(),
+                'ended_at': (detected + timedelta(seconds=10)).isoformat(), **extra}
+
+    def asset(self, public_id=None, **kwargs):
+        return {'public_id': public_id or self.video()['public_id'], 'resource_type': 'video',
+                'type': kwargs.get('type', 'upload'), 'format': 'mp4', 'duration': 15,
+                'bytes': 1500000, 'video': {'codec': 'h264'},
+                'secure_url': 'https://res.cloudinary.com/test/video/upload/clip.mp4'}
 
     def send(self, **overrides):
-        payload = {**self.payload, 'image': SimpleUploadedFile('event.jpg', self.jpeg, 'image/jpeg'), **overrides}
-        return self.client.post(self.url, payload, **self.headers)
+        data = {**self.payload, **overrides}
+        try:
+            detected = parse_datetime(data['detected_at']) or self.detected
+        except (ValueError, TypeError):
+            detected = self.detected
+        data.setdefault('video', self.video(data['event_id'], detected))
+        return self.client.post(self.url, json.dumps(data), content_type='application/json', **self.headers)
 
-    def test_create_retry_and_admin_reviewed_retry(self):
+
+@override_settings(DEVICE_API_REQUIRE_HTTPS=False, CLOUDINARY={'cloud_name': 'test', 'api_key': 'key', 'api_secret': 'secret'})
+class DeviceViolationTests(VideoEventFixture, TestCase):
+    def test_direct_video_event_retry_and_reviewed_retry(self):
         response = self.send()
         self.assertEqual(response.status_code, 201, response.content)
         violation = Violation.objects.get()
-        self.assertEqual(violation.status, 'PENDING')
+        evidence = Evidence.objects.get()
+        self.assertEqual((violation.status, violation.severity), ('PENDING', 'MEDIUM'))
         self.assertEqual(violation.source_device, self.device)
         self.assertEqual(violation.session, self.session)
-        self.assertEqual(violation.confidence, 0.94)
-        self.assertEqual(violation.severity, 'MEDIUM')
-        self.assertEqual(Evidence.objects.get().violation, violation)
+        self.assertEqual(evidence.type, 'VIDEO')
+        self.assertFalse(evidence.authenticated)
+        self.assertEqual(response.json()['data']['evidence_id'], evidence.pk)
+        self.assertEqual(VideoUpload.objects.get().state, 'ready')
         self.assertEqual(self.send().json()['code'], 'EVENT_ALREADY_RECORDED')
         violation.status = 'APPROVED'
+        violation.violation_type = ViolationType.objects.create(code='PHONE_USE', name='Phone')
         violation.save()
         self.assertEqual(self.send().json()['data']['status'], 'APPROVED')
-        self.assertEqual(Violation.objects.count(), 1)
-        self.upload.assert_called_once()
-        self.cleanup.assert_not_called()
+        self.assertEqual(Violation.objects.get().violation_type.code, 'PHONE_USE')
+        self.assertEqual((Violation.objects.count(), Evidence.objects.count()), (1, 1))
+        self.lookup.assert_called_once()
 
     def test_invalid_token_and_wrong_session_owner(self):
         self.headers['HTTP_AUTHORIZATION'] = 'Bearer wrong'
@@ -73,27 +92,30 @@ class DeviceViolationTests(TestCase):
         self.headers['HTTP_AUTHORIZATION'] = 'Bearer secret'
         DrivingSession.objects.filter(pk=self.session.pk).update(source_device=None)
         self.assertEqual(self.send().status_code, 404)
-        self.upload.assert_not_called()
+        self.lookup.assert_not_called()
 
-    def test_reject_invalid_payload_image_and_time(self):
-        cases = [({'confidence': 'nan'}, 400), ({'confidence': '1.1'}, 400),
-            ({'event_id': 'bad'}, 400), ({'session_id': '-1'}, 400),
-            ({'detected_at': '2026-01-01T00:00:00'}, 400),
-            ({'status': 'APPROVED'}, 400), ({'violation_code': 'UNKNOWN'}, 422),
+    def test_reject_invalid_metadata_and_removed_image_protocol(self):
+        cases = [({'confidence': float('nan')}, 400), ({'confidence': True}, 400),
+            ({'confidence': 1.1}, 400), ({'event_id': 'bad'}, 400), ({'session_id': -1}, 400),
+            ({'session_id': True}, 400), ({'session_id': '1'}, 400),
+            ({'detected_at': '2026-01-01T00:00:00'}, 400), ({'status': 'APPROVED'}, 400),
+            ({'violation_code': 'UNKNOWN'}, 422), ({'video': None}, 400),
             ({'detected_at': (timezone.now() + timedelta(minutes=4)).isoformat()}, 422),
-            ({'detected_at': (timezone.now() - timedelta(hours=2)).isoformat()}, 422),
-            ({'image': SimpleUploadedFile('x.jpg', b'broken', 'image/jpeg')}, 415),
-            ({'image': SimpleUploadedFile('x.jpg', b'x' * (2 * 1024 * 1024 + 1), 'image/jpeg')}, 413)]
-        for payload, expected in cases:
-            with self.subTest(payload=list(payload)):
-                self.assertEqual(self.send(**payload).status_code, expected)
+            ({'detected_at': (timezone.now() - timedelta(hours=2)).isoformat()}, 422)]
+        for data, status in cases:
+            with self.subTest(data=data):
+                self.assertEqual(self.send(**data).status_code, status)
+        response = self.client.post(self.url, {**self.payload,
+            'image': SimpleUploadedFile('event.jpg', b'jpeg', 'image/jpeg')}, **self.headers)
+        self.assertEqual(response.json()['code'], 'JSON_REQUIRED')
+        for body in ('null', '[]', '{}', '{"event_id":1,"event_id":2}', 'bad'):
+            self.assertEqual(self.client.post(self.url, body, content_type='application/json', **self.headers).status_code, 400)
+        self.assertEqual(self.client.post(self.url, ' ' * 8193, content_type='application/json', **self.headers).status_code, 413)
         self.assertFalse(Violation.objects.exists())
-        self.upload.assert_not_called()
+        self.lookup.assert_not_called()
 
-    def test_ended_session_accepts_only_events_inside_session(self):
-        self.session.ended_at = timezone.now() - timedelta(minutes=4)
-        self.session.status = 'ENDED'
-        self.session.save()
+    def test_ended_session_and_maintenance_accept_delayed_video(self):
+        DrivingSession.objects.filter(pk=self.session.pk).update(ended_at=timezone.now() - timedelta(minutes=4), status='ENDED')
         self.assertEqual(self.send().status_code, 422)
         self.device.status = 'MAINTENANCE'
         self.device.save()
@@ -101,66 +123,65 @@ class DeviceViolationTests(TestCase):
 
     def test_event_clock_skew_boundaries(self):
         now = timezone.now()
-        self.session.started_at = now - timedelta(minutes=10)
-        self.session.ended_at = now - timedelta(minutes=5)
-        self.session.status = 'ENDED'
-        self.session.save()
-        cases = [
-            (self.session.started_at - timedelta(seconds=180), 201),
-            (self.session.started_at - timedelta(seconds=181), 422),
-            (self.session.ended_at + timedelta(seconds=180), 201),
-            (self.session.ended_at + timedelta(seconds=181), 422),
-        ]
-        for detected_at, expected in cases:
-            with self.subTest(detected_at=detected_at):
-                response = self.send(event_id=str(uuid4()), detected_at=detected_at.isoformat())
-                self.assertEqual(response.status_code, expected, response.content)
-        # Reset the fixture directly; ended sessions are immutable through save().
+        start, end = now - timedelta(minutes=10), now - timedelta(minutes=5)
+        DrivingSession.objects.filter(pk=self.session.pk).update(started_at=start, ended_at=end, status='ENDED')
+        for detected, expected in [(start - timedelta(seconds=180), 201), (start - timedelta(seconds=181), 422),
+                                   (end + timedelta(seconds=180), 201), (end + timedelta(seconds=181), 422)]:
+            self.assertEqual(self.send(event_id=str(uuid4()), detected_at=detected.isoformat()).status_code, expected)
         DrivingSession.objects.filter(pk=self.session.pk).update(ended_at=None, status='STARTED')
         with patch('violations.device_api.timezone.now', return_value=now):
+            # Keep clip end at detected_at for the positive future-time boundary.
             for seconds, expected in [(180, 201), (181, 422), (-86401, 422)]:
-                with self.subTest(seconds=seconds):
-                    response = self.send(event_id=str(uuid4()),
-                        detected_at=(now + timedelta(seconds=seconds)).isoformat())
-                    self.assertEqual(response.status_code, expected, response.content)
+                detected = now + timedelta(seconds=seconds)
+                event_id = str(uuid4())
+                video = self.video(event_id, detected, ended_at=detected.isoformat(),
+                                   started_at=(detected - timedelta(seconds=15)).isoformat())
+                self.assertEqual(self.send(event_id=event_id, detected_at=detected.isoformat(), video=video).status_code, expected)
 
-    def test_storage_failure_and_database_failure_leave_no_partial_record(self):
-        self.upload.side_effect = MediaError('offline')
-        response = self.send()
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()['retry_after_seconds'], 5)
+    def test_remote_or_database_failure_leaves_no_partial_record(self):
+        self.lookup.side_effect = RuntimeError('offline')
+        self.assertEqual(self.send().json()['code'], 'STORAGE_UNAVAILABLE')
         self.assertFalse(Violation.objects.exists())
-        self.upload.side_effect = None
+        self.lookup.side_effect = self.asset
         with patch('violations.device_api.Evidence.objects.create', side_effect=IntegrityError('failed')):
             self.assertEqual(self.send().json()['code'], 'DATABASE_UNAVAILABLE')
         self.assertFalse(Violation.objects.exists())
-        self.cleanup.assert_called_once_with(['unique-id'])
+        self.assertFalse(VideoUpload.objects.exists())
+        self.assertEqual(self.send().status_code, 201)
 
-    def test_revoked_key_during_upload_cleans_image(self):
-        def revoke(*args):
-            Device.objects.filter(pk=self.device.pk).update(api_key_hash='revoked')
-            return 'https://example.com/evidence.jpg', 'unique-id'
-        self.upload.side_effect = revoke
+    def test_revoked_key_during_verification(self):
+        def revoke(*args, **kwargs):
+            Device.objects.filter(pk=self.device.pk).update(api_key_digest=None)
+            return self.asset(*args, **kwargs)
+        self.lookup.side_effect = revoke
         self.assertEqual(self.send().status_code, 401)
         self.assertFalse(Violation.objects.exists())
-        self.cleanup.assert_called_once_with(['unique-id'])
 
-    def test_duplicate_committed_during_upload_is_not_created_again(self):
-        def concurrent_event(*args):
-            Violation.objects.create(source_device=self.device, event_id=self.payload['event_id'],
-                session=self.session, violation_type=ViolationType.objects.get(),
-                detected_at=timezone.now(), severity='MEDIUM')
-            return 'https://example.com/evidence.jpg', 'redundant-upload'
-        self.upload.side_effect = concurrent_event
-        self.assertEqual(self.send().json()['code'], 'EVENT_ALREADY_RECORDED')
-        self.assertEqual(Violation.objects.count(), 1)
-        self.cleanup.assert_called_once_with(['redundant-upload'])
+    def test_conflicting_retry_cannot_replace_video_or_detection(self):
+        self.send()
+        self.assertEqual(self.send(confidence=0.5).json()['code'], 'EVENT_CONFLICT')
+        self.assertEqual(self.send(video=self.video(started_at=(self.detected - timedelta(seconds=6)).isoformat())).status_code, 409)
+        self.assertEqual(self.send(video=self.video(delivery_type='authenticated')).status_code, 409)
+        self.assertEqual(Evidence.objects.count(), 1)
+        self.lookup.assert_called_once()
 
     def test_database_uniqueness(self):
         self.send()
-        with self.assertRaises(IntegrityError):
-            from django.db import transaction
-            with transaction.atomic():
-                Violation.objects.create(source_device=self.device, event_id=self.payload['event_id'],
-                    session=self.session, violation_type=ViolationType.objects.get(),
-                    detected_at=timezone.now(), severity='MEDIUM')
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Violation.objects.create(source_device=self.device, event_id=self.payload['event_id'],
+                session=self.session, violation_type=ViolationType.objects.get(), detected_at=self.detected, severity='MEDIUM')
+
+    def test_another_request_finishing_during_verification_does_not_duplicate(self):
+        def concurrent(*args, **kwargs):
+            self.lookup.side_effect = self.asset
+            self.assertEqual(self.send().status_code, 201)
+            return self.asset(*args, **kwargs)
+        self.lookup.side_effect = concurrent
+        self.assertEqual(self.send().json()['code'], 'EVENT_ALREADY_RECORDED')
+        self.assertEqual((Violation.objects.count(), Evidence.objects.count(), VideoUpload.objects.count()), (1, 1, 1))
+
+    def test_acknowledged_event_can_be_retried_after_age_limit(self):
+        self.assertEqual(self.send().status_code, 201)
+        with patch('violations.device_api.timezone.now', return_value=timezone.now() + timedelta(days=2)):
+            self.assertEqual(self.send().json()['code'], 'EVENT_ALREADY_RECORDED')
+        self.lookup.assert_called_once()
