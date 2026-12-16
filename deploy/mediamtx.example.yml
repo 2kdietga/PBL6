@@ -1,0 +1,35 @@
+# Replace domains, public IP and certificate paths. Use a MediaMTX release
+# supporting HTTP auth expireAt; test with the matching upstream configuration.
+logLevel: info
+authMethod: http
+authHTTPAddress: https://YOUR-WEB-DOMAIN/media/auth/
+authHTTPExclude: []
+api: false
+metrics: false
+pprof: false
+playback: false
+rtmp: false
+hls: false
+srt: false
+rtsp: true
+rtspTransports: [tcp]
+rtspEncryption: strict
+rtspsAddress: :8322
+rtspServerKey: /etc/mediamtx/tls/privkey.pem
+rtspServerCert: /etc/mediamtx/tls/fullchain.pem
+rtspAuthMethods: [basic]
+webrtc: true
+webrtcAddress: :8889
+webrtcEncryption: true
+webrtcServerKey: /etc/mediamtx/tls/privkey.pem
+webrtcServerCert: /etc/mediamtx/tls/fullchain.pem
+webrtcAllowOrigins: [https://YOUR-WEB-DOMAIN]
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+webrtcAdditionalHosts: [YOUR-PUBLIC-IP]
+pathDefaults:
+  source: publisher
+  overridePublisher: false
+  record: false
+paths:
+  "~^devices/[A-Za-z0-9_-]+$": {}

@@ -1,5 +1,9 @@
 # Triển khai MQTT SaveLife
 
+Livecam bổ sung topic `live/command` và `live/reported`: cập nhật ACL theo
+[triển khai video](live_video_deployment.md) trước khi chạy worker mới.
+Hợp đồng Pi nằm trong [raspberry_pi_video.md](raspberry_pi_video.md).
+
 ## Phần đã có trong repository
 
 - Menu **Thiết bị** (`/devices/`), dùng quyền ADMIN/superuser hiện tại.

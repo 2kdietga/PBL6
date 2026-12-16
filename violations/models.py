@@ -80,6 +80,7 @@ class Evidence(models.Model):
     url = models.URLField(max_length=2000, validators=[URLValidator(schemes=['https'])])
     cloudinary_public_id = models.CharField(max_length=255, blank=True, default='')
     captured_at = models.DateTimeField()
+    authenticated = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['captured_at', 'pk']
@@ -87,6 +88,9 @@ class Evidence(models.Model):
 
     @property
     def safe_url(self):
+        if self.authenticated:
+            from django.urls import reverse
+            return reverse('frontend:evidence-play', args=[self.pk])
         # Also protect rendering of records inserted without model validation.
         try:
             URLValidator(schemes=['https'])(self.url)
@@ -96,6 +100,18 @@ class Evidence(models.Model):
 
     def __str__(self):
         return f'{self.get_type_display()} · VP-{self.violation_id}'
+
+
+class VideoUpload(models.Model):
+    violation = models.OneToOneField(Violation, on_delete=models.CASCADE, related_name='video_upload')
+    public_id = models.CharField(max_length=255, unique=True)
+    state = models.CharField(max_length=16, default='pending', choices=[('pending', 'Chờ tải video'), ('ready', 'Video sẵn sàng'), ('failed', 'Video không hợp lệ')])
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField()
+    duration = models.FloatField(null=True)
+    size_bytes = models.PositiveIntegerField(null=True)
+    evidence = models.OneToOneField(Evidence, null=True, on_delete=models.SET_NULL)
+    updated_at = models.DateTimeField(auto_now=True)
 
 
 class AppealQuerySet(models.QuerySet):

@@ -43,7 +43,7 @@ class Command(BaseCommand):
             if reason_code.is_failure:
                 logger.warning('MQTT connection refused: %s', reason_code)
                 return
-            client.subscribe([(f'savelife/+/{suffix}', 1) for suffix in ('config/reported', 'status', 'heartbeat')])
+            client.subscribe([(f'savelife/+/{suffix}', 1) for suffix in ('config/reported', 'status', 'heartbeat', 'live/reported')])
 
         def on_subscribe(client, userdata, mid, reason_codes, properties):
             if any(code.is_failure for code in reason_codes):
@@ -105,6 +105,8 @@ class Command(BaseCommand):
                     elif time.monotonic() - started > 30:
                         pending.pop(key)
                 if ready.is_set():
+                    from device_control.live import publish_demand
+                    publish_demand(client, now)
                     configs = AIConfig.objects.select_related('device').filter(
                         Q(sync_status='pending') | Q(sync_status='sent', last_sent_at__lt=now - timedelta(seconds=30)) | Q(pk__in=replay)
                     ).order_by('last_sent_at', 'pk')[:100]

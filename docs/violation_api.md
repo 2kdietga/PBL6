@@ -1,5 +1,9 @@
 # Raspberry Pi gửi vi phạm AI
 
+Video được gửi bổ sung bằng API riêng sau khi sự kiện/ảnh đã được ACK.
+Xem [bàn giao Raspberry Pi: live và video](raspberry_pi_video.md) và
+[triển khai máy chủ video](live_video_deployment.md). API JPEG bên dưới giữ nguyên.
+
 Đã triển khai `POST /api/v1/device/violations/`. Vi phạm mới có trạng thái
 `PENDING`, mức độ `MEDIUM`, hiển thị ngay trong danh sách Vi phạm hiện có để admin
 xem ảnh và xác nhận/từ chối. Đây là vi phạm AI, không phải lỗi camera/model.

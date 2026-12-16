@@ -192,6 +192,13 @@ MQTT_PASSWORD = os.getenv('MQTT_PASSWORD', '')
 MQTT_CLIENT_ID = os.getenv('MQTT_CLIENT_ID', 'savelife-web-worker')
 MQTT_CA_CERT = os.getenv('MQTT_CA_CERT') or None
 
+# Dedicated media host; empty values disable live viewing safely.
+MEDIA_WEBRTC_URL = os.getenv('MEDIA_WEBRTC_URL', '').rstrip('/')
+MEDIA_PUBLISH_URL = os.getenv('MEDIA_PUBLISH_URL', '').rstrip('/')
+LIVE_LEASE_SECONDS = 60
+VIDEO_MAX_BYTES = 20 * 1024 * 1024
+VIDEO_MAX_SECONDS = 30
+
 AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = 'frontend:login'
 LOGIN_REDIRECT_URL = 'frontend:dashboard'

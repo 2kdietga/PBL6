@@ -37,7 +37,7 @@ def handle_message(topic, raw, retained=False):
     if len(parts) < 3 or parts[0] != 'savelife' or not valid_device_code(parts[1]):
         return False
     suffix = '/'.join(parts[2:])
-    if suffix not in ('config/reported', 'status', 'heartbeat'):
+    if suffix not in ('config/reported', 'status', 'heartbeat', 'live/reported'):
         return False
     try:
         payload = json.loads(raw)
@@ -48,6 +48,9 @@ def handle_message(topic, raw, retained=False):
     device = Device.objects.select_for_update().filter(device_code=parts[1]).first()
     if device is None:
         return False
+    if suffix == 'live/reported':
+        from .live import report
+        return report(device, payload, retained)
     now = timezone.now()
     if suffix == 'config/reported':
         version = payload.get('config_version')

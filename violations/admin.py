@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from .forms import ViolationTypeForm
-from .models import Appeal, Evidence, Violation, ViolationType, ViolationReview
+from .models import Appeal, Evidence, Violation, ViolationType, ViolationReview, VideoUpload
 
 
 @admin.register(ViolationType)
@@ -64,3 +64,10 @@ class AppealAdmin(ReadOnlyAdmin):
 class ViolationReviewAdmin(ReadOnlyAdmin):
     list_display = ('id', 'violation_id', 'reviewer_name', 'action', 'created_at')
     list_filter = ('action',)
+
+
+@admin.register(VideoUpload)
+class VideoUploadAdmin(ReadOnlyAdmin):
+    list_display = ('id', 'violation_id', 'state', 'duration', 'size_bytes', 'updated_at')
+    list_filter = ('state',)
+    search_fields = ('public_id',)

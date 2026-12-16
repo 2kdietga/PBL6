@@ -23,7 +23,7 @@ class Command(BaseCommand):
                 result['error'] = f'Broker rejected authentication/connection: {reason}'
                 done.set()
                 return
-            client.subscribe([(f'savelife/+/{suffix}', 1) for suffix in ('config/reported', 'status', 'heartbeat')])
+            client.subscribe([(f'savelife/+/{suffix}', 1) for suffix in ('config/reported', 'status', 'heartbeat', 'live/reported')])
 
         def subscribed(client, userdata, mid, reasons, properties):
             result['error'] = 'Broker denied telemetry subscriptions; check ACL.' if any(r.is_failure for r in reasons) else ''

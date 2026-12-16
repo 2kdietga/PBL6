@@ -6,6 +6,14 @@
 <a href="{% url 'frontend:devices' %}">← Thiết bị</a>
 <h1>{{ device.device_code }} · {{ device.name }}</h1><p>Phương tiện: {{ device.vehicle.license_plate }}</p>
 <a class="button" href="{% url 'frontend:edit' 'devices' device.pk %}">Sửa thông tin & khóa API</a>
+<section class="panel" id="live-camera" data-url="{% url 'frontend:live-viewer' device.pk %}">
+  <h2>Camera trực tiếp</h2>
+  <p>Video chỉ truyền khi có người xem. Bằng chứng vi phạm được ghi độc lập trên thiết bị.</p>
+  <form id="live-controls">{% csrf_token %}<button class="button primary" type="submit">Xem trực tiếp</button>
+  <button class="button" type="button" id="live-stop" disabled>Dừng xem</button></form>
+  <p id="live-message" role="status">Chưa mở camera.</p>
+  <video id="live-video" autoplay muted playsinline controls style="width:100%;max-height:540px;background:#111" hidden></video>
+</section>
 <p class="mqtt-status" id="worker-state" data-state="checking" role="status">MQTT · Đang kiểm tra</p>
 <section class="panel device-health" data-iot-status="{% url 'frontend:iot-device-status' device.pk %}"><div data-device-id="{{ device.pk }}">
 <div class="health-heading"><h2>Trạng thái thiết bị</h2><span class="health-live">LIVE</span></div>
@@ -38,4 +46,5 @@
 <section class="panel"><h2>Hoạt động gần đây</h2><ul id="iot-events">{% for event in events %}<li>{{ event.created_at|date:'d/m/Y H:i:s' }} — {{ event.message }}</li>{% empty %}<li>Chưa có sự kiện.</li>{% endfor %}</ul></section>
 </div>
 <script src="{% static 'js/iot-status.js' %}" defer></script>
+<script src="{% static 'js/live-camera.js' %}" defer></script>
 {% endblock %}
