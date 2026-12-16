@@ -2,49 +2,70 @@
 {% load static %}
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/iot.css' %}">
-<div class="iot-detail">
-<a href="{% url 'frontend:devices' %}">← Thiết bị</a>
-<h1>{{ device.device_code }} · {{ device.name }}</h1><p>Phương tiện: {{ device.vehicle.license_plate }}</p>
-<a class="button" href="{% url 'frontend:edit' 'devices' device.pk %}">Sửa thông tin & khóa API</a>
-<section class="panel" id="live-camera" data-url="{% url 'frontend:live-viewer' device.pk %}">
-  <h2>Camera trực tiếp</h2>
-  <p>Video chỉ truyền khi có người xem. Bằng chứng vi phạm được ghi độc lập trên thiết bị.</p>
-  <form id="live-controls">{% csrf_token %}<button class="button primary" type="submit">Xem trực tiếp</button>
-  <button class="button" type="button" id="live-stop" disabled>Dừng xem</button></form>
-  <p id="live-message" role="status">Chưa mở camera.</p>
-  <video id="live-video" autoplay muted playsinline controls style="width:100%;max-height:540px;background:#111" hidden></video>
-</section>
-<p class="mqtt-status" id="worker-state" data-state="checking" role="status">MQTT · Đang kiểm tra</p>
-<section class="panel device-health" data-iot-status="{% url 'frontend:iot-device-status' device.pk %}"><div data-device-id="{{ device.pk }}">
-<div class="health-heading"><h2>Trạng thái thiết bị</h2><span class="health-live">LIVE</span></div>
-<div class="health-grid">
-  <div class="health-tile"><span class="health-label">Kết nối</span><span class="health-pill" data-field="connection" data-state="unknown">Không xác định</span></div>
-  <div class="health-tile"><span class="health-label">AI Runtime</span><span class="health-pill" data-field="ai" data-state="unknown">Không xác định</span></div>
+<div class="devices-page device-detail" data-iot-status="{% url 'frontend:iot-device-status' device.pk %}">
+  <a class="device-back" href="{% url 'frontend:devices' %}">← Danh sách thiết bị</a>
+  <header class="device-page-heading">
+    <div><p class="device-eyebrow">CHI TIẾT THIẾT BỊ</p><h1>{{ device.device_code }} <span class="device-heading-divider">/</span> {{ device.name }}</h1><p class="subtitle">Phương tiện <strong>{{ device.vehicle.license_plate }}</strong><span class="device-meta-dot">·</span>{% if device.status == 'MAINTENANCE' %}Đang bảo trì{% else %}Thiết bị giám sát{% endif %}</p></div>
+    <a class="button" href="{% url 'frontend:edit' 'devices' device.pk %}">Thông tin & khóa API <span aria-hidden="true">↗</span></a>
+  </header>
+  <div class="device-service-bar"><span class="mqtt-status" id="worker-state" data-state="checking" role="status">Kênh điều khiển · Đang kiểm tra</span><span class="device-refresh-note" id="iot-refresh-state">Tự cập nhật mỗi 5 giây</span></div>
+  <nav class="device-tabs" aria-label="Nội dung thiết bị" data-device-tabs data-initial="{% if form.errors %}configuration{% else %}monitor{% endif %}">
+    <a href="#monitor" data-device-tab="monitor">Giám sát <span>Camera & kết nối</span></a>
+    <a href="#configuration" data-device-tab="configuration">Cấu hình AI <span>Ngưỡng phát hiện</span></a>
+    <a href="#activity" data-device-tab="activity">Hoạt động <span>Nhật ký thiết bị</span></a>
+  </nav>
+  <section id="monitor" data-device-panel aria-label="Giám sát">
+    <div class="device-monitor-grid">
+      <section class="device-card camera-card" id="live-camera" data-url="{% url 'frontend:live-viewer' device.pk %}" data-state="idle">
+        <div class="device-card-heading"><div><h2>Camera trực tiếp</h2><p>Hình ảnh từ camera trên xe {{ device.vehicle.license_plate }}.</p></div><span class="camera-mode">LIVE VIEW</span></div>
+        <div class="camera-stage">
+          <div class="camera-placeholder"><span class="camera-symbol" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3"/></svg></span><h3>Sẵn sàng quan sát</h3><p>Bấm “Xem trực tiếp” để kết nối với camera.</p><small>Video chỉ truyền khi có người xem.</small></div>
+          <video id="live-video" autoplay muted playsinline controls hidden aria-label="Camera trực tiếp của {{ device.device_code }}"></video>
+        </div>
+        <div class="camera-controls"><p id="live-message" role="status" aria-live="polite">Chưa mở camera.</p><form id="live-controls">{% csrf_token %}<button class="button primary" type="submit">Xem trực tiếp</button><button class="button" type="button" id="live-stop" disabled>Dừng xem</button></form></div>
+        <p class="camera-footnote">Bạn có thể xem liên tục. Khi rời trang, phiên xem tự kết thúc.</p>
+      </section>
+      <aside class="device-card device-health" aria-labelledby="health-title"><div data-device-id="{{ device.pk }}">
+        <div class="device-card-heading"><div><h2 id="health-title">Tình trạng thiết bị</h2><p>Dữ liệu được cập nhật tự động.</p></div></div>
+        <div class="device-card-body">
+          <div class="health-grid"><div class="health-tile"><span class="health-label">Kết nối thiết bị</span><span class="health-pill" data-field="connection" data-state="unknown">Không xác định</span></div><div class="health-tile"><span class="health-label">Giám sát AI</span><span class="health-pill" data-field="ai" data-state="unknown">Không xác định</span></div></div>
+          <div class="health-sync"><span>Đồng bộ cấu hình</span><span class="health-pill" data-field="sync">{{ config.get_sync_status_display }}</span></div>
+          <div class="health-times"><div><span>Tín hiệu gần nhất</span><time data-field="heartbeat">—</time></div><div><span>Lưu cấu hình lúc</span><time data-field="updated_at">{{ config.updated_at|date:'d/m/Y H:i:s'|default:'—' }}</time></div><div><span>Pi xác nhận lúc</span><time data-field="applied_at">{{ config.applied_at|date:'d/m/Y H:i:s'|default:'—' }}</time></div></div>
+          <p class="health-error" data-field="error">{{ config.last_error }}</p>
+          <a class="device-inline-action" href="#configuration">Điều chỉnh cấu hình AI <span aria-hidden="true">→</span></a>
+        </div>
+      </div></aside>
+    </div>
+    <div class="device-info-note"><span aria-hidden="true">ⓘ</span><p><strong>Camera trực tiếp và AI hoạt động độc lập.</strong> Dừng xem camera không dừng giám sát AI hoặc ghi bằng chứng vi phạm trên thiết bị.</p></div>
+  </section>
+  <section id="configuration" data-device-panel aria-labelledby="config-title">
+    <div class="device-config-grid">
+      <section class="device-card device-config">
+        <div class="device-card-heading"><div><h2 id="config-title">Cấu hình phát hiện AI</h2><p>Điều chỉnh ngưỡng cảnh báo phù hợp với thiết bị.</p></div><span class="device-count">8 thông số</span></div>
+        <form method="post" id="ai-config-form" class="device-config-form">{% csrf_token %}{{ form.version }}
+          {% if form.errors %}<div class="form-error-summary" role="alert"><strong>Chưa lưu được cấu hình. Kiểm tra các giá trị bên dưới.</strong>{{ form.non_field_errors }}{{ form.version.errors }}</div>{% endif %}
+          <p id="iot-stale-form" class="notice" hidden>Có cấu hình mới được lưu ở nơi khác. Tải lại trang trước khi lưu; các giá trị đang nhập vẫn được giữ nguyên ở đây.</p>
+          {% for field in form.visible_fields %}
+          {% if forloop.counter == 1 %}<fieldset class="device-parameter-group"><legend><span>01</span> Phát hiện buồn ngủ</legend><p>Thời gian nhắm mắt và ngáp trước khi ghi nhận dấu hiệu.</p>{% elif forloop.counter == 3 %}</fieldset><fieldset class="device-parameter-group"><legend><span>02</span> Mất tập trung</legend><p>Góc và thời gian quay đầu, cúi đầu hoặc nhìn ra ngoài.</p>{% elif forloop.counter == 6 %}</fieldset><fieldset class="device-parameter-group"><legend><span>03</span> Điện thoại & vật thể</legend><p>Thời gian tương tác và độ tin cậy khi nhận diện vật thể.</p>{% endif %}
+          <div class="iot-field{% if field.errors %} has-error{% endif %}"><div>{{ field.label_tag }}<small id="{{ field.auto_id }}_helptext">Giới hạn: {{ field.help_text }}</small></div><div class="device-input-wrap">{{ field }}{{ field.errors }}</div></div>
+          {% if forloop.last %}</fieldset>{% endif %}{% endfor %}
+          <footer class="device-save-bar"><div><strong id="config-edit-state" role="status">Cấu hình đang hiển thị</strong><small>Sau khi lưu, chờ thiết bị xác nhận áp dụng.</small></div><div class="device-save-actions"><button class="button" type="reset">Hoàn tác thay đổi</button><button class="button primary" type="submit">Lưu cấu hình</button></div></footer>
+        </form>
+      </section>
+      <aside class="device-config-aside">
+        <section class="device-card"><div class="device-card-heading"><div><h2>Tiến trình áp dụng</h2><p>Lưu trên web → gửi tới Pi → Pi xác nhận.</p></div></div><div class="device-card-body" data-device-id="{{ device.pk }}">
+          <div class="health-sync"><span>Trạng thái</span><span class="health-pill" data-field="sync">{{ config.get_sync_status_display }}</span></div>
+          <div class="health-versions"><div><span>Đã lưu</span><strong>v<span data-field="desired">{{ config.desired_version }}</span></strong></div><div><span>Đã áp dụng</span><strong>v<span data-field="applied">{{ config.applied_version }}</span></strong></div><div><span>AI đang dùng</span><strong>v<span data-field="runtime">—</span></strong></div></div>
+          <p class="device-help-text">Cấu hình chỉ có hiệu lực trên thiết bị sau khi Pi xác nhận. Khi mất kết nối, thay đổi sẽ chờ được gửi.</p>
+        </div></section>
+        <details class="device-card device-applied"><summary>Cấu hình Pi đã xác nhận</summary><div class="device-card-body"><p class="device-help-text">Các giá trị gần nhất được thiết bị xác nhận thành công.</p><dl id="iot-applied">{% for key, value in config.applied_parameters.items %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% empty %}<dd>Chưa nhận xác nhận từ AI.</dd>{% endfor %}</dl></div></details>
+      </aside>
+    </div>
+  </section>
+  <section id="activity" data-device-panel aria-labelledby="activity-title"><div class="device-card"><div class="device-card-heading"><div><h2 id="activity-title">Hoạt động gần đây</h2><p>30 cập nhật gần nhất từ thiết bị, mới nhất ở trên.</p></div><span class="device-count">Tự cập nhật</span></div><ul id="iot-events" class="device-events">{% for event in events %}<li><time>{{ event.created_at|date:'d/m/Y H:i:s' }}</time><span>{{ event.message }}</span></li>{% empty %}<li class="device-event-empty">Chưa có sự kiện. Các cập nhật từ Pi sẽ xuất hiện tại đây.</li>{% endfor %}</ul></div></section>
 </div>
-<div class="health-sync"><span class="health-label">Đồng bộ cấu hình</span><span class="health-pill" data-field="sync">{{ config.get_sync_status_display }}</span></div>
-<div class="health-versions" aria-label="Phiên bản cấu hình">
-  <div><span class="health-label">Mong muốn</span><strong><small>v</small><span data-field="desired">{{ config.desired_version }}</span></strong></div>
-  <div><span class="health-label">Đã áp dụng</span><strong><small>v</small><span data-field="applied">{{ config.applied_version }}</span></strong></div>
-  <div><span class="health-label">Runtime</span><strong><small>v</small><span data-field="runtime">—</span></strong></div>
-</div>
-<div class="health-times">
-  <div><span class="health-label">Heartbeat</span><time data-field="heartbeat">—</time></div>
-  <div><span class="health-label">Cập nhật</span><time data-field="updated_at">{{ config.updated_at|date:'d/m/Y H:i:s'|default:'—' }}</time></div>
-  <div><span class="health-label">Xác nhận</span><time data-field="applied_at">{{ config.applied_at|date:'d/m/Y H:i:s'|default:'—' }}</time></div>
-</div>
-<p class="health-error" data-field="error">{{ config.last_error }}</p>
-</div></section>
-<section class="panel"><h2>Cấu hình mong muốn</h2><p>Lưu sẽ tạo phiên bản mới. Các giới hạn là phạm vi thử nghiệm của dự án.</p>
-<form method="post">{% csrf_token %}{{ form.non_field_errors }}{{ form.version }}
-{% for field in form.visible_fields %}
-{% if forloop.counter == 1 %}<h3>Buồn ngủ</h3>{% elif forloop.counter == 3 %}<h3>Mất tập trung</h3>{% elif forloop.counter == 6 %}<h3>Điện thoại và vật thể</h3>{% endif %}
-<div class="field iot-field">{{ field.label_tag }} {{ field }} <small>{{ field.help_text }}</small>{{ field.errors }}</div>
-{% endfor %}<button class="button primary" type="submit">Lưu cấu hình</button></form></section>
-<p id="iot-stale-form" class="notice" hidden>Có phiên bản mới hơn biểu mẫu đang mở. Tải lại trang để chỉnh tiếp; nội dung bạn đang nhập vẫn được giữ.</p>
-<section class="panel"><h2>Cấu hình đã được Pi xác nhận</h2>
-<dl id="iot-applied">{% for key, value in config.applied_parameters.items %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% empty %}<dd>Chưa nhận xác nhận từ AI.</dd>{% endfor %}</dl></section>
-<section class="panel"><h2>Hoạt động gần đây</h2><ul id="iot-events">{% for event in events %}<li>{{ event.created_at|date:'d/m/Y H:i:s' }} — {{ event.message }}</li>{% empty %}<li>Chưa có sự kiện.</li>{% endfor %}</ul></section>
-</div>
+{{ parameter_labels|json_script:'device-parameter-labels' }}
+<script src="{% static 'js/device-ui.js' %}" defer></script>
 <script src="{% static 'js/iot-status.js' %}" defer></script>
 <script src="{% static 'js/live-camera.js' %}" defer></script>
 {% endblock %}

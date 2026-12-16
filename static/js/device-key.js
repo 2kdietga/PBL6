@@ -4,7 +4,7 @@
   document.getElementById('copy-device-token').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(token.value);
-      status.textContent = 'Đã sao chép token.';
+      status.textContent = 'Đã sao chép khóa API.';
     } catch {
       token.focus();
       token.select();

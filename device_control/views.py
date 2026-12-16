@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
@@ -9,6 +10,7 @@ from frontend.views import admin_required, page
 from vehicles.models import Device
 from .forms import AIConfigForm
 from .models import AIConfig, WorkerHealth
+from .protocol import PARAMETERS
 from .services import connection_label, save_config, worker_available
 
 
@@ -44,7 +46,15 @@ def dashboard(request):
     query = request.GET.get('q', '').strip()
     if query:
         rows = [row for row in rows if query.casefold() in ' '.join((row['code'], row['name'], row['vehicle'])).casefold()]
-    return page(request, 'device_control/dashboard.html', title='Thiết bị', rows=rows, available=available, query=query)
+    choices = ('Online', 'Offline', 'Mất tín hiệu', 'Không xác định')
+    selected = request.GET.get('connection', '')
+    if selected not in choices:
+        selected = ''
+    counts = [{'label': label, 'count': sum(row['connection'] == label for row in rows)} for label in choices]
+    visible_count = sum(not selected or row['connection'] == selected for row in rows)
+    return page(request, 'device_control/dashboard.html', title='Thiết bị', rows=rows,
+        available=available, query=query, connection_choices=choices, selected_connection=selected,
+        connection_counts=counts, visible_count=visible_count)
 
 
 @admin_required
@@ -54,6 +64,9 @@ def status(request, pk=None):
     if pk is not None:
         device = get_object_or_404(Device, pk=pk)
     rows, available = device_rows(pk)
+    query = request.GET.get('q', '').strip()
+    if pk is None and query:
+        rows = [row for row in rows if query.casefold() in ' '.join((row['code'], row['name'], row['vehicle'])).casefold()]
     data = {'devices': rows, 'worker_available': available}
     if pk is not None:
         config = AIConfig.objects.filter(device=device).first()
@@ -77,6 +90,7 @@ def detail(request, pk):
             form.add_error(None, exc)
         else:
             messages.success(request, 'Đã lưu cấu hình. Chờ Raspberry Pi xác nhận áp dụng.')
-            return redirect('frontend:iot-detail', pk=pk)
+            return redirect(reverse('frontend:iot-detail', args=[pk]) + '#configuration')
     return page(request, 'device_control/detail.html', title=f'Thiết bị · {device.device_code}',
-        device=device, config=config, form=form, events=device.mqtt_events.order_by('-created_at')[:30])
+        device=device, config=config, form=form, events=device.mqtt_events.order_by('-created_at')[:30],
+        parameter_labels={key: spec[3] for key, spec in PARAMETERS.items()})

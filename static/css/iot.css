@@ -1,36 +1,90 @@
-.iot-summary{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:24px 0}
-.iot-summary>span{display:flex;flex-direction:column-reverse;gap:12px;padding:22px;background:#fff;border:1px solid var(--line);border-radius:12px;color:#829087;font-size:12px}
-.iot-summary strong{font-size:30px;font-weight:600;line-height:1;color:#315c45;letter-spacing:-1px}
-.iot-summary strong{font-variant-numeric:tabular-nums}
-.iot-detail{max-width:1150px;margin:auto;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr);gap:18px 24px;align-items:start}
-.iot-detail>a,.iot-detail>h1,.iot-detail>p{grid-column:1/-1;margin:0}
-.iot-detail>h1{margin-top:8px}.iot-detail>.button{justify-self:start;min-height:36px;font-size:12px}
-.iot-detail .panel{padding:24px;margin:0;background:#fff;border:1px solid var(--line);border-radius:12px;min-width:0}
-.iot-detail .panel:has(form){grid-column:1;grid-row:6 / span 4}
-.iot-detail .panel:not(:has(form)){grid-column:2}
-.iot-detail h2{font-size:15px;margin:0 0 20px}
-.iot-detail .panel p{font-size:12px;color:#819087;line-height:1.9}
-.iot-detail .panel strong{color:#345b43}
-.health-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.iot-detail .health-heading h2{margin:0;font-size:14px}.health-live{font-size:9px;letter-spacing:1.1px;font-weight:600;color:#8a9690;border:1px solid #e5ebe7;padding:4px 7px;border-radius:5px}
-.health-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.health-tile{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:15px 12px;background:#f8faf9;border:1px solid #eaf0ec;border-radius:10px;min-width:0}.health-label{font-size:10px;line-height:1.5;color:#839087;font-weight:500}.health-pill{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:5px 8px;font-size:10px;font-weight:600;color:#6f7f75;background:#edf1ee;line-height:1.4}.health-pill:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}.health-pill[data-state=online]{background:#e5f4ea;color:#24794c}.health-pill[data-state=offline]{background:#fbeaea;color:#ad514d}.health-pill[data-state=stale],.health-pill[data-state=pending]{background:#fff3d9;color:#946d1f}
-.health-sync{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}.health-versions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f5f8f6;border:1px solid #e7ede9;border-radius:10px;padding:18px 0}.health-versions>div{display:flex;flex-direction:column;gap:10px;text-align:center;padding:0 6px}.health-versions>div+div{border-left:1px solid #dfe8e2}.iot-detail .health-versions strong{font-size:28px;font-weight:600;line-height:1;letter-spacing:-.8px;font-variant-numeric:tabular-nums}.health-versions strong small{font-size:13px;color:#97a79b;letter-spacing:0;margin-right:3px}
-.health-times{display:grid;gap:14px;margin-top:22px}.health-times>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.health-times time{font-size:11px;color:#53685a;font-variant-numeric:tabular-nums;text-align:right}.iot-detail .health-error{color:#ac4f47;background:#fdf0ef;border-radius:7px;padding:10px 12px;margin:16px 0 0;font-size:11px}.health-error:empty{display:none}
-@media(max-width:380px){.health-grid{grid-template-columns:1fr}.health-times>div{flex-direction:column;gap:4px}}
-.mqtt-status,.iot-detail #worker-state{display:inline-flex;align-items:center;justify-self:start;gap:8px;width:fit-content;padding:7px 12px;border:1px solid #dfe5e2;border-radius:999px;background:#f3f5f4;color:#66756d;font-size:12px;font-weight:500;line-height:1.4;margin:0}
-.mqtt-status:before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
-.mqtt-status[data-state=connected],.iot-detail #worker-state[data-state=connected]{color:#23774d;background:#edf8f1;border-color:#cde9d7}
-.mqtt-status[data-state=connected]:before{box-shadow:0 0 0 3px #23774d12}
-.mqtt-status[data-state=disconnected],.iot-detail #worker-state[data-state=disconnected]{color:#b23e3e;background:#fdf0f0;border-color:#f1d0d0}
-.iot-detail h3{margin-top:24px;padding-bottom:8px;border-bottom:1px solid var(--line)}
-.iot-field{display:grid;grid-template-columns:minmax(140px,1fr) 100px 70px;align-items:center;gap:12px;margin:0;padding:13px 0}
-.iot-field input{text-align:right;background:#f8faf9;min-height:40px;font-variant-numeric:tabular-nums}.iot-field small{color:#96a39b;font-size:10px}.iot-field label{font-size:12px}
-.iot-detail form>.button{margin-top:24px;width:100%}.iot-detail h3{font-size:12px;color:#42634f}
-.iot-snapshot summary{cursor:pointer;font-size:12px;color:#7c8e81}.iot-snapshot dl{margin-top:20px}
-.iot-badge{display:inline-block;padding:4px 10px;border-radius:20px;background:#f0f3f1;font-size:11px;color:#7b8980;white-space:nowrap}.iot-badge[data-state=online]{background:#e6f4eb;color:#23744a}.iot-badge[data-state=offline]{background:#f8eded;color:#a35c55}.iot-badge[data-state=stale]{background:#fff3dc;color:#a17c30}
-.iot-detail #iot-events{max-height:240px;overflow:auto;padding-left:16px;color:#7d8b82;font-size:11px;line-height:2}
-@media(max-width:1000px){.iot-summary{grid-template-columns:repeat(3,1fr)}.iot-detail{display:block}.iot-detail .panel{margin:20px 0}.iot-detail>p{margin:12px 0}}
-.iot-field .errorlist{grid-column:1/-1;color:#a12e2e}
-.iot-detail dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;font-size:13px}
-.iot-detail dt{overflow-wrap:anywhere}.iot-detail dd{margin:0}
-#iot-events{padding-left:20px;font-size:13px;line-height:1.9}
-@media(max-width:600px){.iot-field{grid-template-columns:1fr}.iot-field input{max-width:none}.iot-detail .panel{padding:16px}}
+/* Device pages: explicit sections, no placement based on form contents. */
+.devices-page{--device-accent:#286b58;--device-muted:#68776f;max-width:1280px;margin:0 auto;color:#263c33}
+.devices-page .button.primary{background:var(--device-accent);border-color:var(--device-accent)}
+.devices-page .button.primary:hover{background:#205643;border-color:#205643}
+.devices-page .button:disabled{opacity:.45;cursor:not-allowed}
+.device-page-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:0 0 20px}
+.device-page-heading h1{font-size:28px;letter-spacing:-.8px;margin:0 0 8px;overflow-wrap:anywhere}
+.device-page-heading .subtitle{color:var(--device-muted);font-size:13px;max-width:680px}
+.device-eyebrow{font-size:10px;letter-spacing:1.6px;color:var(--device-accent);font-weight:700;margin:0 0 10px}
+.device-back{display:inline-flex;align-items:center;font-size:12px;color:var(--device-muted);margin-bottom:22px}
+.device-back:hover,.device-text-link:hover{color:var(--device-accent);text-decoration:underline;text-underline-offset:4px}
+.device-heading-divider{color:#becac3;font-weight:400;margin:0 6px}.device-meta-dot{color:#b0bdb5;margin:0 12px}
+.device-service-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;padding:11px 15px;background:#f0f4f1;border:1px solid #e0e8e2;border-radius:10px}
+.mqtt-status{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:12px;color:#69776f;font-weight:500}
+.mqtt-status:before,.health-pill:before,.device-dot{content:"";display:inline-block;flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
+.mqtt-status[data-state=connected]{color:#287247}.mqtt-status[data-state=disconnected]{color:#a14740}
+.device-refresh-note{font-size:11px;color:var(--device-muted)}
+.iot-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:26px}
+.device-metric{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:18px 20px;background:#fff;border:1px solid #e1e8e3;border-radius:12px;color:#52655a;transition:border-color .15s,background .15s}
+.device-metric:hover{border-color:#9db7a8;background:#fcfdfc;color:#263c33}
+.device-metric.is-selected{border-color:#89ad9b;background:#edf5ef;box-shadow:inset 0 3px 0 var(--device-accent)}
+.device-metric>span{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500}
+.device-metric strong{font-size:30px;font-weight:650;line-height:1.2;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.device-metric small{font-size:10px;color:var(--device-muted);line-height:1.5}
+.device-dot[data-connection=Online]{color:#369464}.device-dot[data-connection=Offline]{color:#c16a61}.device-dot[data-connection="Mất tín hiệu"]{color:#c79a40}.device-dot[data-connection="Không xác định"]{color:#92a098}
+.device-card{background:#fff;border:1px solid #e0e7e2;border-radius:12px;min-width:0;overflow:hidden}
+.device-card-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:21px 23px;border-bottom:1px solid #edf0ed}
+.device-card-heading h2{font-size:15px;margin:0;color:#2c4336;font-weight:650;line-height:1.5}
+.device-card-heading p{font-size:12px;line-height:1.65;margin:5px 0 0;color:var(--device-muted)}
+.device-card-body{padding:22px}
+.device-count{display:inline-flex;align-items:center;padding:3px 8px;border-radius:6px;background:#eef3ef;color:#63776a;font-size:11px;font-weight:500;white-space:nowrap}
+h2 .device-count{vertical-align:middle;margin-left:7px}
+.device-toolbar{display:flex;align-items:center;gap:10px;padding:16px 22px;background:#fcfdfc;border-bottom:1px solid #edf0ed;flex-wrap:wrap}
+.device-search{position:relative;flex:1;min-width:200px}.device-search svg{position:absolute;top:12px;left:12px;color:#83968a;pointer-events:none}
+.device-search input{width:100%;padding-left:39px;min-height:42px;font-size:12px;background:#fff}
+.device-toolbar select{min-height:42px;font-size:12px;min-width:165px}.device-toolbar .button{min-height:42px}
+.device-table-wrap{overflow-x:auto;scrollbar-width:thin}.device-table{width:100%;min-width:870px;border-collapse:collapse}
+.device-table th{background:#f7f9f7;color:#78877e;font-size:10px;font-weight:600;letter-spacing:.4px;padding:13px 18px;border-bottom:1px solid #e9eee9;white-space:nowrap;text-align:left}
+.device-table td{padding:20px 18px;font-size:12px;border-bottom:1px solid #edf1ed;vertical-align:middle}
+.device-table tbody tr:last-child td{border-bottom:0}.device-table tbody tr:hover{background:#fafcf9}
+.device-identity{display:flex;align-items:center;gap:12px;min-width:200px}.device-avatar{width:42px;height:46px;display:grid;place-items:center;flex:none;border-radius:10px;background:#eef4ef;color:#578069;border:1px solid #e1eae2}
+.device-name{font-weight:650;color:#2c4939;font-size:13px;display:block}.device-name span{font-weight:400;color:#6d7e71;display:block;font-size:11px;margin-top:2px}
+.device-identity small{font-size:11px;color:#6b7b71;display:block;margin-top:6px;font-variant-numeric:tabular-nums}
+.health-pill{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 8px;font-size:11px;font-weight:500;border-radius:6px;line-height:1.5;color:#718078;background:#f0f3f0}
+.health-pill[data-state=online]{color:#28724b;background:#eaf5ed}.health-pill[data-state=offline]{color:#a45148;background:#fbefec}
+.health-pill[data-state=stale],.health-pill[data-state=pending]{color:#9b7427;background:#fcf4df}
+.device-sync{font-size:12px;color:#496250}.device-version-hint{display:block;font-size:10px;color:#89948c;margin-top:6px;white-space:nowrap}
+.device-time{display:block;color:#6c7c72;max-width:135px;font-size:11px;line-height:1.8;font-variant-numeric:tabular-nums}
+.device-row-actions{display:flex;flex-direction:column;align-items:flex-end;gap:9px}.device-open{background:#f0f6f1;color:#356649;border-color:#d4e3d7;font-size:11px}.device-open span{margin-left:9px}
+.device-text-link{font-size:11px;color:#829086}.device-list-footer{padding:15px 22px;background:#fcfdfc;border-top:1px solid #edf0ed;display:flex;justify-content:space-between;gap:16px;font-size:11px;color:#819086}.device-list-footer strong{color:#42634d}
+.device-empty{text-align:center;padding:40px 20px;color:var(--device-muted)}.device-empty>span{font-size:32px;color:#9bad9d}.device-empty h3{font-size:15px;color:#385442;margin:12px 0 8px}.device-empty p{max-width:430px;margin:0 auto 20px;font-size:12px;line-height:1.8}
+.device-tabs{display:flex;align-items:stretch;gap:28px;border-bottom:1px solid #dfe7e1;margin:0 0 24px;overflow-x:auto;scrollbar-width:thin}
+.device-tabs a{display:flex;gap:9px;align-items:baseline;padding:0 2px 15px;white-space:nowrap;color:#78877d;font-size:13px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.device-tabs a span{font-size:10px;font-weight:400;color:#91a095}.device-tabs a[aria-selected=true]{color:#286b48;border-bottom-color:#286b48;font-weight:650}
+[data-device-panel]{scroll-margin-top:90px;margin-bottom:24px}[data-device-panel]:focus{outline:none}
+.device-monitor-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr);gap:20px;align-items:start}
+.camera-mode{font-size:9px;font-weight:650;letter-spacing:1px;padding:5px 8px;border:1px solid #dde7df;border-radius:5px;color:#829589;white-space:nowrap}
+.camera-stage{position:relative;aspect-ratio:16/9;min-height:230px;background:radial-gradient(ellipse at 50% 70%,#253c32 0%,#14241d 75%);display:grid;place-items:center;overflow:hidden}
+.camera-placeholder{text-align:center;color:#f0f4ef;padding:25px;max-width:380px}.camera-symbol{display:grid;place-items:center;margin:0 auto 17px;width:64px;height:64px;border-radius:18px;background:#ffffff08;border:1px solid #ffffff19;color:#b2c8b8}
+.camera-placeholder h3{font-size:17px;font-weight:500;margin:0 0 9px;letter-spacing:-.2px}.camera-placeholder p{font-size:12px;line-height:1.8;color:#adbbaf;margin:0 0 13px}.camera-placeholder small{color:#819a89;font-size:10px}
+.camera-stage video{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;background:#102018}
+#live-camera[data-state=streaming] .camera-placeholder{visibility:hidden}#live-camera[data-state=connecting] .camera-symbol{animation:camera-pulse 1.5s ease-in-out infinite}
+#live-camera[data-state=streaming] .camera-mode{color:#2a7948;background:#edf7ee;border-color:#c9e6d0}
+.camera-controls{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 22px}.camera-controls p{margin:0;font-size:12px;color:#738379;line-height:1.6;overflow-wrap:anywhere}.camera-controls form{display:flex;gap:8px;flex:none;margin:0}
+.camera-footnote{font-size:10px;color:#8a978e;margin:0;padding:0 22px 17px}.camera-card[data-state=error] #live-message{color:#ac5045}
+.health-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.health-tile{padding:14px 12px;background:#f8faf7;border:1px solid #edf1e9;border-radius:8px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}
+.health-label{font-size:10px;color:#7e8f81}.health-sync{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:11px;color:#718173;margin:22px 0}
+.health-times{display:grid;gap:16px;padding-top:19px;border-top:1px solid #edf1ed}.health-times>div{display:flex;justify-content:space-between;gap:14px;align-items:baseline;color:#849086;font-size:11px}.health-times time{font-size:11px;text-align:right;font-variant-numeric:tabular-nums;color:#536d58;overflow-wrap:anywhere}
+.health-error{background:#fcf0ec;color:#a34c41;border:1px solid #f0dcd5;border-radius:8px;font-size:12px;padding:12px;margin:18px 0 0;overflow-wrap:anywhere}.health-error:empty{display:none}
+.device-inline-action{display:flex;justify-content:space-between;gap:10px;padding-top:19px;margin-top:23px;border-top:1px solid #edf1ed;color:#39714c;font-size:12px;font-weight:600}
+.device-info-note{display:flex;gap:12px;align-items:flex-start;border:1px solid #e0e8df;background:#f0f5ef;border-radius:9px;padding:14px 18px;margin-top:18px;color:#70816f}.device-info-note>span{font-size:17px}.device-info-note p{margin:0;font-size:11px;line-height:1.8}.device-info-note strong{font-weight:600;color:#516d53}
+.device-config-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr);gap:20px;align-items:start}.device-config-aside{display:grid;gap:16px;position:sticky;top:88px}
+.device-config-form{padding:24px}.device-parameter-group{border:0;border-bottom:1px solid #e8eee8;padding:0 0 16px;margin:0 0 24px;min-width:0}.device-parameter-group legend{font-size:13px;font-weight:650;width:100%;padding:0;color:#385d42;display:flex;align-items:center;gap:10px}.device-parameter-group legend span{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:#eef4ed;color:#699071;font-size:10px;font-variant-numeric:tabular-nums}
+.device-parameter-group>p{font-size:11px;color:#8a978b;line-height:1.7;margin:10px 0 7px}
+.iot-field{display:grid;grid-template-columns:minmax(0,1fr) 130px;align-items:start;gap:20px;margin:0;padding:15px 0 10px}
+.iot-field label{font-size:12px;color:#4c6551;font-weight:500}.iot-field small{display:block;font-size:10px;color:#8c998d;margin-top:4px}.iot-field input{width:100%;text-align:right;background:#fafcf9;border-color:#dce6d9;min-height:42px;font-size:14px;font-weight:500;color:#335b40;font-variant-numeric:tabular-nums}.iot-field input:focus{border-color:#78a383;outline:2px solid #deece0;outline-offset:1px}.iot-field.has-error input{border-color:#bd675b;background:#fff8f5}.iot-field .errorlist{font-size:11px;margin:6px 0 0;padding-left:16px;color:#a64940}
+.device-save-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:4px 0 0}.device-save-bar strong{font-size:11px;font-weight:500;color:#55775b}.device-save-bar small{display:block;font-size:10px;line-height:1.6;color:#89988a;margin-top:5px}.device-save-actions{display:flex;gap:8px;flex-wrap:wrap}
+.health-versions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #e1e9de;background:#f6f9f3;border-radius:9px;padding:16px 0}.health-versions>div{display:flex;flex-direction:column;gap:11px;text-align:center;padding:0 5px}.health-versions>div+div{border-left:1px solid #dfe8d9}.health-versions>div>span{font-size:10px;color:#81937e}.health-versions strong{font-size:22px;color:#4c714f;font-weight:500;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.device-config-aside .health-sync{margin-top:0}.device-help-text{color:#849180;font-size:11px;line-height:1.9;margin:17px 0 0}
+.device-applied summary{padding:19px 22px;color:#5a7859;font-size:12px;font-weight:500;cursor:pointer}.device-applied[open] summary{border-bottom:1px solid #e8eee4}.device-applied .device-help-text{margin-top:0}
+#iot-applied{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 14px;font-size:11px;line-height:1.7;margin:18px 0 0}#iot-applied dt{color:#81907b;overflow-wrap:anywhere}#iot-applied dd{margin:0;color:#48683f;font-variant-numeric:tabular-nums}
+.device-events{list-style:none;margin:0;padding:0 23px}.device-events li{position:relative;display:grid;grid-template-columns:165px minmax(0,1fr);gap:24px;padding:21px 0 21px 19px;border-bottom:1px solid #edf1e9;font-size:12px;line-height:1.8;overflow-wrap:anywhere}.device-events li:before{content:"";position:absolute;left:0;top:28px;width:5px;height:5px;border-radius:50%;background:#a4b99e}.device-events li:last-child{border:0}.device-events time{font-size:11px;color:#8a9985;font-variant-numeric:tabular-nums}.device-events li span{color:#516e49}.device-events .device-event-empty{display:block;color:#8b9787;padding:30px 0}.device-events .device-event-empty:before{display:none}
+.device-detail>[data-device-panel]:not([hidden])+.device-card{margin-top:20px}
+.device-setup-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:20px;align-items:start}.device-setup-grid>.device-card{min-width:0}.device-setup-grid .form-grid{grid-template-columns:1fr}.device-setup-grid .card{margin:0;border:0;border-radius:0}.device-setup-grid .card-header{border-bottom:1px solid #edf0ed}.device-setup-grid .card-body{padding:22px}.device-setup-grid .form-actions{border-top:1px solid #edf0ed;padding-top:18px}.device-setup-grid aside{display:grid;gap:16px}.device-setup-note{padding:22px}.device-setup-note h2{margin:0 0 12px;font-size:13px}.device-setup-note p{font-size:12px;line-height:1.9;color:#7d8f7b}.device-setup-note ol{padding-left:18px;font-size:12px;line-height:2.1;color:#6f846d}.device-setup-note code{font-size:11px;overflow-wrap:anywhere}
+.device-key-value{width:100%;margin:14px 0 0;background:#f5f8f1;border-color:#dbe7d4;font-family:Consolas,monospace;color:#345c38}.device-token-page{max-width:800px}.device-token-page .device-card-body>p{font-size:13px;line-height:1.9;color:#72856e}
+@keyframes camera-pulse{50%{opacity:.4}}
+@media(prefers-reduced-motion:reduce){#live-camera[data-state=connecting] .camera-symbol{animation:none}.devices-page *{scroll-behavior:auto;transition:none}}
+@media(max-width:1200px){.device-metric{padding:16px 14px}.device-monitor-grid,.device-config-grid{grid-template-columns:minmax(0,1.5fr) minmax(265px,1fr)}.camera-controls{align-items:flex-start;flex-direction:column}.device-save-bar{align-items:flex-start;flex-direction:column}.device-tabs a span{display:none}.device-list-footer{flex-wrap:wrap}}
+@media(max-width:1000px){.iot-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.device-monitor-grid,.device-config-grid,.device-setup-grid{grid-template-columns:1fr}.device-config-aside{position:static}.device-health .health-grid{grid-template-columns:1fr 1fr}.device-health .health-times{grid-template-columns:repeat(3,minmax(0,1fr))}.device-health .health-times>div{flex-direction:column;gap:6px}.device-health .health-times time{text-align:left}.device-save-bar{flex-direction:row}.camera-controls{flex-direction:row;align-items:center}}
+@media(max-width:600px){.device-page-heading{align-items:flex-start;flex-direction:column;gap:16px}.device-page-heading h1{font-size:24px}.device-page-heading .subtitle{font-size:12px}.device-service-bar{align-items:flex-start;flex-direction:column;gap:6px}.iot-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.device-metric:first-child{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:center}.device-metric:first-child small{grid-column:1}.device-metric:first-child strong{grid-column:2;grid-row:1/span 2}.device-metric small{font-size:10px}.device-tabs{gap:25px;margin-bottom:18px}.device-tabs a{font-size:12px;padding-bottom:12px}.device-card-heading{padding:18px;gap:10px}.device-card-body,.device-config-form{padding:18px}.device-toolbar{padding:14px}.device-search{flex-basis:100%}.device-toolbar select{min-width:0;flex:1}.device-card-heading p{font-size:11px}.camera-mode{font-size:8px}.camera-stage{min-height:210px}.camera-placeholder{padding:18px}.camera-placeholder h3{font-size:16px}.camera-placeholder p{font-size:11px}.camera-controls{padding:16px 18px;flex-direction:column;align-items:stretch}.camera-controls form{display:grid;grid-template-columns:1fr 1fr}.camera-controls .button{font-size:11px}.camera-footnote{padding:0 18px 15px;line-height:1.7}.health-times>div{flex-direction:column;gap:4px}.device-health .health-times{grid-template-columns:1fr}.device-health .health-times>div{flex-direction:row;gap:10px}.health-times time{text-align:left}.device-save-bar{flex-direction:column;align-items:stretch}.device-save-actions{display:grid;grid-template-columns:1fr 1fr}.device-save-actions .button{font-size:11px;white-space:normal}.iot-field{grid-template-columns:minmax(0,1fr) 105px;gap:12px}.iot-field input{font-size:16px}.device-events{padding:0 18px}.device-events li{grid-template-columns:1fr;gap:4px;padding-top:16px;padding-bottom:16px}.device-events li:before{top:24px}.device-list-footer{padding:14px 18px;font-size:10px}.device-setup-grid .card-body,.device-setup-note{padding:18px}}

@@ -194,7 +194,7 @@ def edit(request, key, pk=None):
             return redirect('frontend:' + key)
     now = timezone.now()
     can_end = bool(key == 'assignments' and obj and obj.start_at < now and (obj.end_at is None or obj.end_at > now))
-    return page(request, 'form.html', title=('Cập nhật · ' if pk else 'Thêm · ') + title, form=form,
+    return page(request, 'device_control/form.html' if key == 'devices' else 'form.html', title=('Cập nhật · ' if pk else 'Thêm · ') + title, form=form,
                 key_device=obj if key == 'devices' else None, key_version=revision(obj) if key == 'devices' else None,
                 end_assignment=obj if can_end else None, back_url=reverse('frontend:' + key))
 

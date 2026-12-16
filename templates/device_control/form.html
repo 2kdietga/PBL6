@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/iot.css' %}">
+<div class="devices-page">
+  <a class="device-back" href="{{ back_url }}">← Danh sách thiết bị</a>
+  <header class="device-page-heading"><div><p class="device-eyebrow">{% if key_device %}THÔNG TIN THIẾT BỊ{% else %}KẾT NỐI THIẾT BỊ MỚI{% endif %}</p><h1>{% if key_device %}{{ key_device.device_code }} · {{ key_device.name }}{% else %}Thêm thiết bị{% endif %}</h1><p class="subtitle">{% if key_device %}Quản lý thông tin Raspberry Pi, phương tiện và khóa kết nối.{% else %}Gắn Raspberry Pi với phương tiện để bắt đầu giám sát.{% endif %}</p></div>{% if key_device %}<a class="button" href="{% url 'frontend:iot-detail' key_device.pk %}">Camera & cấu hình AI <span aria-hidden="true">↗</span></a>{% endif %}</header>
+  <div class="device-setup-grid">
+    <section class="device-card"><div class="device-card-heading"><div><h2>Thông tin cơ bản</h2><p>Mã thiết bị dùng để nhận diện Pi trong hệ thống.</p></div><small><span class="required-mark">*</span> Bắt buộc</small></div><div class="device-card-body"><form method="post">{% csrf_token %}{% include 'includes/fields.html' %}<div class="form-actions"><a class="button subtle" href="{% if key_device %}{% url 'frontend:iot-detail' key_device.pk %}{% else %}{{ back_url }}{% endif %}">Hủy</a><button class="button primary" type="submit">{% if key_device %}Lưu thông tin{% else %}Thêm thiết bị{% endif %}</button></div></form></div></section>
+    <aside>
+      {% if key_device %}<div class="device-card">{% include 'includes/device_key_controls.html' %}</div>{% endif %}
+      <section class="device-card device-setup-note"><h2>{% if key_device %}Kết nối với Raspberry Pi{% else %}Bắt đầu trong 3 bước{% endif %}</h2><ol><li>Thêm thiết bị và chọn phương tiện.</li><li>Cấp khóa API, sau đó lưu khóa vào cấu hình Pi.</li><li>Mở trang giám sát để kiểm tra kết nối và camera.</li></ol><p>{% if key_device %}Khóa API chỉ hiển thị một lần sau khi cấp. Khi cấp lại, hãy cập nhật khóa mới trên Pi.{% else %}Bạn có thể cấp khóa API sau khi lưu thiết bị. Mỗi Pi cần mã và khóa riêng.{% endif %}</p></section>
+    </aside>
+  </div>
+</div>
+{% endblock %}
