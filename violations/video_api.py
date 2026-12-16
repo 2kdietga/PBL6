@@ -1,5 +1,6 @@
 """Verify videos already uploaded by Pi and authorize private playback."""
 import math
+import logging
 import time
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -18,6 +19,19 @@ from django.views.decorators.http import require_GET
 from accounts.media_services import cloud_config, MediaError
 from driving.device_protocol import DeviceAPIError
 from .models import Evidence
+
+logger = logging.getLogger(__name__)
+
+
+def video_codec(asset):
+    """Admin media_metadata responses differ from upload responses."""
+    metadata = asset.get('video_metadata') or {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+    for video in (asset.get('video'), metadata.get('video')):
+        if isinstance(video, dict) and video.get('codec'):
+            return video['codec']
+    return metadata.get('codec') or asset.get('codec')
 
 
 def parse_video(data, device, event_id, detected_at):
@@ -45,7 +59,7 @@ def parse_video(data, device, event_id, detected_at):
     return {'public_id': expected_id, 'started_at': start, 'ended_at': end, 'delivery_type': delivery}
 
 
-def verify_video(video):
+def verify_video(video, *, request_id=None):
     try:
         config = cloud_config()
     except MediaError as exc:
@@ -58,20 +72,38 @@ def verify_video(video):
                              409, 'RETRY_LATER', 10) from exc
     except Exception as exc:
         raise DeviceAPIError('STORAGE_UNAVAILABLE', 'Chưa kiểm tra được video.', 503, 'RETRY_LATER', 10) from exc
+    if not isinstance(asset, dict):
+        raise DeviceAPIError('VIDEO_REJECTED', 'Metadata Cloudinary không hợp lệ.', 422)
+    reasons = []
+    expected = (video['ended_at'] - video['started_at']).total_seconds()
+    codec = video_codec(asset)
     try:
         duration, size = float(asset['duration']), int(asset['bytes'])
-        expected = (video['ended_at'] - video['started_at']).total_seconds()
         url = urlsplit(asset['secure_url'])
-        valid = (asset['public_id'] == video['public_id'] and asset['resource_type'] == 'video'
-                 and asset['type'] == video['delivery_type'] and asset['format'] == 'mp4'
-                 and math.isfinite(duration) and 0 < duration <= settings.VIDEO_MAX_SECONDS
-                 and abs(duration - expected) <= 2 and 0 < size <= settings.VIDEO_MAX_BYTES
-                 and asset.get('video', {}).get('codec') == 'h264'
-                 and url.scheme == 'https' and bool(url.hostname) and not url.username and not url.password)
+        if asset['public_id'] != video['public_id']:
+            reasons.append('public_id không khớp')
+        if asset['resource_type'] != 'video' or asset.get('has_video') is False:
+            reasons.append('asset không có video')
+        if asset['type'] != video['delivery_type']:
+            reasons.append('delivery_type không khớp')
+        if asset['format'] != 'mp4':
+            reasons.append('định dạng phải là MP4')
+        if codec != 'h264':
+            reasons.append('codec phải là H.264')
+        if not math.isfinite(duration) or not 0 < duration <= settings.VIDEO_MAX_SECONDS:
+            reasons.append(f'thời lượng phải lớn hơn 0 và tối đa {settings.VIDEO_MAX_SECONDS} giây')
+        elif abs(duration - expected) > 2:
+            reasons.append(f'thời lượng thực {duration:.3f}s lệch metadata {expected:.3f}s quá 2 giây')
+        if not 0 < size <= settings.VIDEO_MAX_BYTES:
+            reasons.append('dung lượng phải lớn hơn 0 và tối đa 20 MiB')
+        if url.scheme != 'https' or not url.hostname or url.username or url.password:
+            reasons.append('URL video phải là HTTPS hợp lệ')
     except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
-        valid = False
-    if not valid:
-        raise DeviceAPIError('VIDEO_REJECTED', 'Cần MP4/H.264, tối đa 20 MiB/30 giây và đúng thời lượng.', 422)
+        reasons.append('metadata Cloudinary thiếu hoặc không hợp lệ')
+    if reasons:
+        logger.warning('Video rejected: request_id=%s public_id=%r reasons=%r codec=%r duration=%r expected_duration=%s bytes=%r',
+            request_id, video['public_id'], reasons, codec, asset.get('duration'), expected, asset.get('bytes'))
+        raise DeviceAPIError('VIDEO_REJECTED', 'Video không hợp lệ: ' + '; '.join(reasons) + '.', 422)
     return {'url': asset['secure_url'], 'duration': duration, 'size_bytes': size}
 
 

@@ -46,12 +46,11 @@ HF_API_TOKEN=
 FACE_COSINE_THRESHOLD=<nguong-da-hieu-chinh>
 FACE_COSINE_MARGIN=0.05
 DEVICE_API_REQUIRE_HTTPS=false
-DEVICE_API_CHECK_FRAME_AGE=false
 ```
 
 `FACE_SINGLE_EMBEDDING_URL` mặc định suy ra từ thư mục của `FACE_EMBEDDING_URL` nếu đã cấu hình. Token HF chỉ cần khi endpoint yêu cầu. Ngưỡng cosine bắt buộc nằm trong `(0,1]`; chưa cấu hình thì trả `MATCHING_NOT_CONFIGURED`, không tự cho phép xác thực. Chọn ngưỡng bằng các cặp cùng người/khác người từ camera thực tế. Ví dụ `0.75` chỉ dùng cho test, **không phải ngưỡng đã được hiệu chỉnh**. Margin cũng cần hiệu chỉnh.
 
-Hai cờ `DEVICE_API_REQUIRE_HTTPS` và `DEVICE_API_CHECK_FRAME_AGE` mặc định `false` để test Pi bằng HTTP và dùng lại ảnh test. Đặt `true` để bật từng kiểm tra tương ứng. Kết nối từ web đến dịch vụ HF vẫn dùng HTTPS.
+`DEVICE_API_REQUIRE_HTTPS` cấu hình yêu cầu HTTPS (mặc định bật trên Render, tắt local). Kiểm tra tuổi ảnh đã bỏ ở cả nhận diện và mở phiên; biến cũ `DEVICE_API_CHECK_FRAME_AGE` không còn tác dụng. Kết nối từ web đến dịch vụ HF vẫn dùng HTTPS.
 
 ### Test HTTP từ Pi
 
@@ -112,7 +111,7 @@ Một request `multipart/form-data` có đúng:
 | `frame` | Một file JPEG, MIME `image/jpeg`, toàn cảnh, ≤1280×720, ≤2 MiB |
 | `captured_at` | ISO 8601 có timezone, ví dụ `2026-10-01T09:30:00+07:00` |
 
-Quality 85 do Pi encode; server không thể khẳng định quality gốc hoặc ảnh có bị crop chỉ từ JPEG. `captured_at` luôn phải đúng định dạng. Khi bật `DEVICE_API_CHECK_FRAME_AGE`, ảnh phải mới trong 60 giây, cho phép đồng hồ nhanh tối đa 5 giây. Request phải có `Content-Length`, tổng multipart ≤2 MiB + 16 KiB. `requests` tự đặt boundary/Content-Length; không tự đặt header `Content-Type`.
+Quality 85 do Pi encode; server không thể khẳng định quality gốc hoặc ảnh có bị crop chỉ từ JPEG. `captured_at` phải là ISO 8601 có múi giờ, nhưng không kiểm tra tuổi ảnh hoặc lệch giờ Pi. Context trả `max_frame_age_seconds=null`, nghĩa là không giới hạn tuổi ảnh. Request phải có `Content-Length`, tổng multipart ≤2 MiB + 16 KiB. `requests` tự đặt boundary/Content-Length; không tự đặt header `Content-Type`.
 
 ### Quy tắc đối chiếu
 
@@ -150,7 +149,7 @@ Pi chỉ coi là xác thực thành công khi `code == DRIVER_VERIFIED` **và** 
 | 200 | `FACE_NOT_MATCHED` | Báo không đúng tài xế; chụp frame mới |
 | 200 | `FACE_AMBIGUOUS` | Yêu cầu nhìn thẳng, chụp lại |
 | 200 | `DRIVER_NOT_FOUND` | Chưa có hồ sơ khuôn mặt để so khớp |
-| 422 | `FACE_NOT_USABLE`, `STALE_FRAME` | Chụp lại; kiểm tra NTP nếu ảnh cũ |
+| 422 | `FACE_NOT_USABLE` | Chụp lại; kiểm tra ánh sáng và khuôn mặt |
 | 400 | `INVALID_JPEG` | Chụp/encode lại |
 | 400/411/413/415 | `INVALID_FIELDS`, `INVALID_FRAME`, `INVALID_CAPTURE_TIME`, `INVALID_REQUEST_ID`, `INVALID_RESOLUTION`, `INVALID_MULTIPART`, `CONTENT_LENGTH_REQUIRED`, `FRAME_TOO_LARGE`, `UNSUPPORTED_IMAGE`, `MULTIPART_REQUIRED`, `HTTPS_REQUIRED` | Sửa request theo `message` |
 | 401 | `DEVICE_UNAUTHORIZED` | Kiểm tra mã thiết bị và cấp lại khóa |

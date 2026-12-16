@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="{% static 'css/iot.css' %}">
 <div class="devices-page">
   <header class="device-page-heading">
-    <div><p class="device-eyebrow">QUẢN LÝ THIẾT BỊ</p><h1>Thiết bị</h1><p class="subtitle">Theo dõi kết nối, xem camera và quản lý cấu hình AI của từng xe.</p></div>
+    <div><p class="device-eyebrow">QUẢN LÝ THIẾT BỊ</p><h1>Thiết bị</h1><p class="subtitle">Theo dõi kết nối và quản lý cấu hình AI của từng xe.</p></div>
     <a class="button primary" href="{% url 'frontend:create' 'devices' %}"><span aria-hidden="true">＋</span> Thêm thiết bị</a>
   </header>
   <div class="device-service-bar"><span class="mqtt-status" id="worker-state" data-state="{% if available %}connected{% else %}disconnected{% endif %}" role="status">{% if available %}Kênh điều khiển · Đã kết nối{% else %}Kênh điều khiển · Mất kết nối{% endif %}</span><span class="device-refresh-note" id="iot-refresh-state">Tự cập nhật mỗi 5 giây</span></div>
@@ -13,7 +13,7 @@
     {% for item in connection_counts %}<a href="?q={{ query|urlencode }}&amp;connection={{ item.label|urlencode }}" class="device-metric{% if selected_connection == item.label %} is-selected{% endif %}"{% if selected_connection == item.label %} aria-current="true"{% endif %}><span><i class="device-dot" data-connection="{{ item.label }}" aria-hidden="true"></i>{{ item.label }}</span><strong data-count="{{ item.label }}">{{ item.count }}</strong><small>{% if item.label == 'Online' %}Đang có kết nối{% elif item.label == 'Offline' %}Thiết bị đã ngắt kết nối{% elif item.label == 'Mất tín hiệu' %}Chưa nhận tín hiệu mới{% else %}Chưa đủ dữ liệu kết nối{% endif %}</small></a>{% endfor %}
   </nav>
   <section class="device-card device-list-card" aria-labelledby="device-list-title">
-    <div class="device-card-heading"><div><h2 id="device-list-title">Danh sách thiết bị <span class="device-count" data-visible-count>{{ visible_count }}</span></h2><p>Chọn thiết bị để kiểm tra hoặc mở camera trực tiếp.</p></div></div>
+    <div class="device-card-heading"><div><h2 id="device-list-title">Danh sách thiết bị <span class="device-count" data-visible-count>{{ visible_count }}</span></h2><p>Chọn thiết bị để kiểm tra kết nối và điều chỉnh cấu hình AI.</p></div></div>
     <form class="device-toolbar" method="get" role="search">
       <div class="device-search"><label class="sr-only" for="device-search">Tìm thiết bị</label><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="device-search" name="q" value="{{ query }}" placeholder="Tìm mã, tên thiết bị, biển số…" type="search"></div>
       <label class="sr-only" for="device-connection">Trạng thái kết nối</label><select name="connection" id="device-connection"><option value="">Tất cả kết nối</option>{% for label in connection_choices %}<option value="{{ label }}"{% if selected_connection == label %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
@@ -27,11 +27,11 @@
         <td><span class="health-pill" data-field="ai" data-state="{% if row.ai == 'Đang chạy' %}online{% elif row.ai == 'Đã dừng' %}offline{% else %}unknown{% endif %}">{{ row.ai }}</span></td>
         <td><span class="device-sync" data-field="sync">{{ row.sync }}</span><small class="device-version-hint">Đã áp dụng v<span data-field="applied">{{ row.applied }}</span> / Đã lưu v<span data-field="desired">{{ row.desired }}</span></small></td>
         <td><time class="device-time" data-field="heartbeat">{{ row.heartbeat }}</time></td>
-        <td><div class="device-row-actions"><a class="button device-open" href="{% url 'frontend:iot-detail' row.id %}#monitor">Mở camera <span aria-hidden="true">↗</span></a><a class="device-text-link" href="{% url 'frontend:edit' 'devices' row.id %}">Sửa thông tin</a></div></td>
+        <td><div class="device-row-actions"><a class="button device-open" href="{% url 'frontend:iot-detail' row.id %}#monitor">Chi tiết <span aria-hidden="true">↗</span></a><a class="device-text-link" href="{% url 'frontend:edit' 'devices' row.id %}">Sửa thông tin</a></div></td>
       </tr>{% endfor %}
       <tr id="device-empty"{% if visible_count %} hidden{% endif %}><td colspan="6"><div class="device-empty"><span aria-hidden="true">⌕</span><h3>Không có thiết bị phù hợp</h3><p>{% if rows or query or selected_connection %}Thử tìm bằng mã, tên hoặc biển số khác; hoặc xóa bộ lọc hiện tại.{% else %}Thêm thiết bị đầu tiên để bắt đầu theo dõi phương tiện của bạn.{% endif %}</p><a class="button" href="{% if rows or query or selected_connection %}{% url 'frontend:devices' %}{% else %}{% url 'frontend:create' 'devices' %}{% endif %}">{% if rows or query or selected_connection %}Xem tất cả thiết bị{% else %}Thêm thiết bị{% endif %}</a></div></td></tr>
       </tbody></table></div>
-    <footer class="device-list-footer"><span><strong data-visible-count>{{ visible_count }}</strong> thiết bị đang hiển thị</span><span>Online thể hiện kết nối thiết bị; camera chỉ phát khi bạn bắt đầu xem.</span></footer>
+    <footer class="device-list-footer"><span><strong data-visible-count>{{ visible_count }}</strong> thiết bị đang hiển thị</span><span>Kết nối và trạng thái AI được cập nhật tự động.</span></footer>
   </section>
 </div>
 <script src="{% static 'js/iot-status.js' %}" defer></script>

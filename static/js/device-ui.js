@@ -14,7 +14,6 @@
       if (selected && focus) tab.focus();
     }
     for (const panel of panels) panel.hidden = panel.id !== name;
-    document.dispatchEvent(new CustomEvent('device-section-change', {detail: name}));
   }
   navigation.setAttribute('role', 'tablist');
   tabs.forEach(tab => {

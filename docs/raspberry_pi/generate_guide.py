@@ -108,7 +108,7 @@ table(['Trường', 'Nội dung bắt buộc'], [
     ['frame', 'Một file JPEG, MIME image/jpeg, toàn cảnh, tối đa 1280 × 720 và 2 MiB.'],
     ['captured_at', 'Thời điểm chụp ISO 8601 có timezone, ví dụ 2026-10-25T12:00:00Z.'],
 ], [1900, 7738])
-para('Ảnh mới trong 60 giây, cho phép đồng hồ nhanh tối đa 5 giây. Start luôn kiểm tra độ mới, kể cả khi API nhận diện cũ được cấu hình bỏ qua tuổi ảnh. Tổng request tối đa 2 MiB + 16 KiB. Không gửi RGB thô, base64, driver_id, vehicle_id hoặc session_id.')
+para('Không kiểm tra tuổi ảnh hoặc lệch giờ Pi với server; không còn lỗi STALE_FRAME. captured_at vẫn phải là ISO 8601 có múi giờ. Tổng request tối đa 2 MiB + 16 KiB. Không gửi RGB thô, base64, driver_id, vehicle_id hoặc session_id.')
 para('Server tự nhận diện, kiểm tra tài khoản, hồ sơ, khuôn mặt, GPLX, phân công và phiên đang mở. Khi đủ điều kiện, server đặt thời gian bắt đầu và lưu phiên gắn với thiết bị nguồn.')
 sub('Response mở phiên thành công')
 code('''{
@@ -164,7 +164,7 @@ table(['HTTP và code', 'Pi xử lý'], [
     ['409 SESSION_ALREADY_ACTIVE', 'Đọc context, không tự gọi start liên tục.'],
     ['409 DEVICE_ASSIGNMENT_CHANGED', 'Đọc lại context, chờ theo response rồi chụp mới.'],
     ['404 SESSION_NOT_FOUND', 'Kiểm tra session_id và thiết bị nguồn; không đổi ID để thử.'],
-    ['422 STALE_FRAME\n422 FACE_NOT_USABLE', 'Chụp ảnh mới; kiểm tra đồng hồ, ánh sáng và khuôn mặt.'],
+    ['422 FACE_NOT_USABLE', 'Chụp ảnh mới; kiểm tra ánh sáng và khuôn mặt.'],
     ['400 INVALID_FIELDS\n400 INVALID_CAPTURE_TIME', 'Sửa tên trường và timestamp có timezone.'],
     ['400 INVALID_JPEG\n400 INVALID_RESOLUTION', 'Encode JPEG đúng kích thước, không gửi base64.'],
     ['413 FRAME_TOO_LARGE\n415 UNSUPPORTED_IMAGE', 'Giảm ảnh về giới hạn, gửi MIME image/jpeg.'],

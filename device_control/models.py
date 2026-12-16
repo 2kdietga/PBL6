@@ -1,7 +1,5 @@
 from django.db import models
 from .protocol import defaults
-import uuid
-from django.conf import settings
 
 
 class AIConfig(models.Model):
@@ -41,20 +39,3 @@ class DeviceEvent(models.Model):
     device = models.ForeignKey('vehicles.Device', on_delete=models.CASCADE, related_name='mqtt_events')
     message = models.CharField(max_length=512)
     created_at = models.DateTimeField(auto_now_add=True)
-
-
-class LiveViewer(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    device = models.ForeignKey('vehicles.Device', on_delete=models.CASCADE)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    expires_at = models.DateTimeField(db_index=True)
-
-
-class LiveStream(models.Model):
-    device = models.OneToOneField('vehicles.Device', on_delete=models.CASCADE)
-    request_id = models.UUIDField(default=uuid.uuid4)
-    expires_at = models.DateTimeField()
-    state = models.CharField(max_length=16, default='starting')
-    error = models.CharField(max_length=256, blank=True)
-    reported_at = models.DateTimeField(null=True)
-    last_sent_at = models.DateTimeField(null=True)

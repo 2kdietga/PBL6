@@ -16,7 +16,7 @@
 | Context và nhận diện khuôn mặt | [raspberry_pi_api.md](raspberry_pi_api.md) |
 | Mở/đóng phiên lái | [session_api.md](session_api.md) |
 | Gửi vi phạm video bằng JSON | `POST /api/v1/device/violations/` — [violation_api.md](violation_api.md) |
-| Camera, clip, client upload và live | [raspberry_pi_video.md](raspberry_pi_video.md) |
+| Ghi clip và client upload bằng chứng | [raspberry_pi_video.md](raspberry_pi_video.md) |
 | Cấu hình, heartbeat và trạng thái thiết bị qua MQTT | [mqtt_setup.md](mqtt_setup.md) |
 
 Request thiết bị dùng `Authorization: Bearer <DEVICE_API_KEY>`. Không gửi khóa
@@ -28,7 +28,7 @@ xong thì gửi một JSON chứa event và `video.public_id`, timestamps, deliv
 Backend chỉ trả thành công sau khi xác minh và lưu đầy đủ vi phạm/video.
 
 Ảnh JPEG vẫn được dùng cho **nhận diện khuôn mặt/mở phiên lái**, là chức năng
-khác với bằng chứng vi phạm. Live tiếp tục đi qua MQTT + MediaMTX, không Cloudinary.
+khác với bằng chứng vi phạm. Chức năng livecam hiện đã được gỡ khỏi dự án.
 
 ## Retry và tính nhất quán
 

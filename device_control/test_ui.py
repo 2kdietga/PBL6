@@ -23,7 +23,7 @@ class DevicePageTests(TestCase):
         DeviceConnection.objects.create(device=self.devices[0], connection_state='online', last_heartbeat_at=now, ai_running=True)
         DeviceConnection.objects.create(device=self.devices[1], connection_state='offline')
 
-    def test_connection_filter_keeps_rows_available_for_live_updates(self):
+    def test_connection_filter_keeps_rows_available_for_status_updates(self):
         response = self.client.get(reverse('frontend:devices'), {'connection': 'Online'})
         self.assertEqual(response.context['visible_count'], 1)
         self.assertEqual(len(response.context['rows']), 2)
@@ -59,3 +59,16 @@ class DevicePageTests(TestCase):
         self.assertTrue(response.context['form'].errors)
         self.devices[0].refresh_from_db()
         self.assertEqual(self.devices[0].name, 'Camera R01')
+
+    def test_removed_camera_ui_and_protocol_routes_are_unavailable(self):
+        detail = self.client.get(reverse('frontend:iot-detail', args=[self.devices[0].pk]))
+        self.assertNotContains(detail, 'live-camera')
+        self.assertNotContains(detail, 'Xem trực tiếp')
+        listing = self.client.get(reverse('frontend:devices'))
+        self.assertNotContains(listing, 'Mở camera')
+        for path in (f'/iot/{self.devices[0].pk}/live/', f'/iot/{self.devices[0].pk}/live/frame/',
+                     '/api/v1/device/live/state/', '/api/v1/device/live/frame/',
+                     '/api/v1/device/live/grant/', '/media/auth/'):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+                self.assertEqual(self.client.post(path, {}).status_code, 404)

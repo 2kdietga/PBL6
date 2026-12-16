@@ -172,10 +172,14 @@ class SessionAPITests(TestCase):
         self.assertFalse(result.json()['data']['verified'])
         self.assertFalse(DrivingSession.objects.exists())
 
-    def test_start_always_requires_fresh_frame_even_in_demo_mode(self):
-        response = self.start(captured_at=(timezone.now() - timedelta(minutes=2)).isoformat())
-        self.assertEqual(response.json()['code'], 'STALE_FRAME')
-        self.extract.assert_not_called()
+    @override_settings(DEVICE_API_CHECK_FRAME_AGE=True)
+    def test_start_accepts_old_and_future_capture_times(self):
+        for offset in (timedelta(days=-2), timedelta(days=2)):
+            with self.subTest(offset=offset):
+                response = self.start(captured_at=(timezone.now() + offset).isoformat())
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assertEqual(response.json()['code'], 'SESSION_STARTED')
+                self.assertEqual(self.end(response.json()['data']['session_id']).status_code, 200)
 
     def test_client_cannot_supply_identity_or_session_time(self):
         for key in ('driver_id', 'vehicle_id', 'started_at', 'session_id'):

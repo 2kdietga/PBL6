@@ -122,7 +122,7 @@ def process_event(request, data):
     kind = ViolationType.objects.filter(code=data['violation_code']).first()
     if kind is None:
         raise DeviceAPIError('UNKNOWN_VIOLATION_CODE', 'Mã loại vi phạm chưa được khai báo.', 422)
-    asset = verify_video(video)
+    asset = verify_video(video, request_id=request.device_request_id)
     # Network verification finishes before database locks. A retry never deletes an asset.
     with transaction.atomic():
         device = locked_device(request.device, require_ready=False)

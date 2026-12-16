@@ -1,4 +1,4 @@
-# Bàn giao Raspberry Pi: livecam và bằng chứng video
+# Bàn giao Raspberry Pi: video bằng chứng
 
 Backend và client mẫu đã có. Runtime camera/AI, encoder, bộ đệm vòng và outbox
 bền vững trên Pi cần được tích hợp riêng.
@@ -9,15 +9,13 @@ bền vững trên Pi cần được tích hợp riêng.
 Một camera owner trên Pi
   ├─ Frame phù hợp → AI
   └─ H.264 encoder → bộ đệm vòng
-                    ├─ Có vi phạm → MP4 → Cloudinary → JSON sự kiện tới Django
-                    └─ Có người xem → RTSPS/TCP → MediaMTX → WebRTC → web
+                    └─ Có vi phạm → MP4 → Cloudinary → JSON sự kiện tới Django
 
-MQTT: chỉ chứa lệnh live và trạng thái, không chứa video.
+MQTT phục vụ cấu hình AI và trạng thái thiết bị, không truyền bằng chứng.
 ```
 
 Bằng chứng chỉ là video. Pi upload trực tiếp với khóa Cloudinary được cấu hình
-trên Pi. Không gửi ảnh vi phạm, không xin grant upload từ web. Việc cấp quyền
-phát **live** vẫn dùng `/api/v1/device/live/grant/`; đây là luồng độc lập.
+trên Pi. Không gửi ảnh vi phạm, không xin grant upload từ web.
 
 ## 2. Cấu hình Pi
 
@@ -34,7 +32,7 @@ CLOUDINARY_VIDEO_DELIVERY_TYPE=upload
 `CLOUDINARY_VIDEO_DELIVERY_TYPE` có thể là `upload` hoặc `authenticated`. Không
 ghi khóa, token hoặc URL chứa mật khẩu vào log. Cài `requests` và `cloudinary`
 cho client mẫu. Đồng bộ giờ NTP, dùng UTC cho timestamp. MQTT dùng TLS và ACL
-riêng từng thiết bị. FFmpeg/GStreamer cần RTSPS, H.264, MP4 và xác minh TLS/CA.
+riêng từng thiết bị. Bộ ghi cần hỗ trợ H.264 và MP4.
 
 Thông số khởi đầu để thử nghiệm: 1280×720, 15 FPS, H.264 1–2 Mbps, `yuv420p`,
 không âm thanh, keyframe mỗi 1–2 giây, không B-frame. Đo CPU/nhiệt/FPS trên Pi
@@ -57,7 +55,7 @@ thật; không mặc định mọi model Pi đều có encoder phần cứng ph�
 
 MP4/H.264 tối đa 20 MiB, 30 giây; timestamp clip là thời gian thực tế, không
 mặc định luôn đúng T−5/T+10. Nhiều sự kiện dùng chung encoder/bộ đệm nhưng có
-event ID, clip và metadata riêng. Ghi bằng chứng độc lập với admin mở live.
+event ID, clip và metadata riêng. Ghi bằng chứng theo hoạt động giám sát của Pi.
 
 Ví dụ helper `examples/raspberry_pi/video_client.py`:
 
@@ -94,68 +92,12 @@ metadata clip, delivery type, attempts, next_retry_at, trạng thái. Khôi ph�
 sau reboot; ưu tiên dọn file DONE, không tự xóa clip chưa ACK. Job lỗi 4xx không
 retry vô hạn. Event mới vẫn bị giới hạn 24 giờ; giữ job quá hạn để đối soát.
 
-## 4. Live qua MQTT
+## 4. Nghiệm thu bằng chứng
 
-Pi subscribe `savelife/R01/live/command`, publish `savelife/R01/live/reported`.
-QoS 1, không retained. Worker gửi demand khoảng mỗi 10 giây.
+1. AI phát hiện: upload MP4, báo JSON sự kiện, video xuất hiện trên web.
+2. Cắt mạng khi upload và trước ACK: retry chỉ có một Violation/Evidence.
+3. Reboot Pi còn job pending: khôi phục nguyên file và metadata.
+4. Đo FPS AI, CPU, RAM, nhiệt khi ghi clip và upload đồng thời.
+5. Kiểm tra quyền xem, phát và tua video bằng chứng trên web.
 
-```json
-{
-  "device_id": "R01",
-  "request_id": "55bd1ba8-2577-4b51-81ab-d90685ed8a34",
-  "action": "start",
-  "expires_at": "2026-12-16T08:01:00+00:00"
-}
-```
-
-- Kiểm tra topic/device ID, UUID, action, timestamp; bỏ command retained.
-- Bỏ start hết hạn. Lease tối đa 60 giây từ lúc nhận; dùng monotonic deadline.
-- Cùng request_id chỉ gia hạn publisher hiện tại; không mở thêm encoder.
-- Chặn duplicate start cũ theo expires_at đã thấy; không hồi sinh lease hết hạn.
-- Stop chỉ áp dụng với request_id hiện tại; phiên mới thay publisher cũ.
-- Hết deadline phải dừng publisher kể cả mất MQTT/web. AI và recorder tiếp tục.
-
-Sau start, worker Pi gọi `GET /api/v1/device/live/grant/` với
-`Authorization: Bearer <DEVICE_API_KEY>`. Không gọi từ callback MQTT.
-
-Response `LIVE_GRANTED`, phần data:
-
-```json
-{
-  "request_id": "55bd1ba8-2577-4b51-81ab-d90685ed8a34",
-  "expires_at": "2026-12-16T08:01:00+00:00",
-  "publish_url": "rtsps://media.example.com:8322/devices/R01",
-  "username": "device",
-  "password": "<token phát live tạm thời>"
-}
-```
-
-Chỉ phát nếu request_id còn đúng và demand còn hạn. Publisher dùng RTSPS/TCP,
-encode credentials đúng khi ghép URI, xác minh TLS/CA và không log URI.
-Lấy grant mới và kết nối lại trước khoảng 240 giây hoặc khi disconnect; quyền
-media tối đa 5 phút. Lấy grant không tự gia hạn demand MQTT.
-`409 LIVE_NOT_REQUESTED` nghĩa là không còn người xem, dừng publisher.
-
-Reported:
-
-```json
-{"device_id":"R01","request_id":"55bd1ba8-2577-4b51-81ab-d90685ed8a34","state":"streaming","error":""}
-```
-
-State: `starting`, `streaming`, `stopped`, `error`. Chỉ báo streaming khi publisher
-thực sự hoạt động; báo lại khi đổi trạng thái và nhận start trùng. Error tối đa
-256 ký tự, không chứa thông tin xác thực. Heartbeat không chứng minh camera phát.
-
-## 5. Nghiệm thu
-
-1. Hai Pi chọn đúng camera, ACL/token không cho phát hoặc xem chéo.
-2. Hai tab cùng xem, đóng một tab không dừng tab còn lại.
-3. Crash browser/cắt MQTT/dừng worker: publisher tự dừng khi hết lease.
-4. Xem trên 10 phút để kiểm tra làm mới quyền và phục hồi kết nối.
-5. AI phát hiện: upload MP4, JSON sự kiện, video xuất hiện trên web; không gửi ảnh.
-6. Cắt mạng khi upload và sau upload/trước ACK: retry chỉ có một Violation/Evidence.
-7. Reboot Pi còn job pending: khôi phục nguyên file và metadata.
-8. Đo FPS AI, CPU, RAM, nhiệt khi live + ghi clip + upload.
-9. Test Wi-Fi/4G; nếu WebRTC bị chặn cần TURN phía media.
-
-Triển khai server: [live_video_deployment.md](live_video_deployment.md).
+Triển khai server: [video_evidence_deployment.md](video_evidence_deployment.md).

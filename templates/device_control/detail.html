@@ -10,21 +10,11 @@
   </header>
   <div class="device-service-bar"><span class="mqtt-status" id="worker-state" data-state="checking" role="status">Kênh điều khiển · Đang kiểm tra</span><span class="device-refresh-note" id="iot-refresh-state">Tự cập nhật mỗi 5 giây</span></div>
   <nav class="device-tabs" aria-label="Nội dung thiết bị" data-device-tabs data-initial="{% if form.errors %}configuration{% else %}monitor{% endif %}">
-    <a href="#monitor" data-device-tab="monitor">Giám sát <span>Camera & kết nối</span></a>
+    <a href="#monitor" data-device-tab="monitor">Trạng thái <span>Kết nối & AI</span></a>
     <a href="#configuration" data-device-tab="configuration">Cấu hình AI <span>Ngưỡng phát hiện</span></a>
     <a href="#activity" data-device-tab="activity">Hoạt động <span>Nhật ký thiết bị</span></a>
   </nav>
-  <section id="monitor" data-device-panel aria-label="Giám sát">
-    <div class="device-monitor-grid">
-      <section class="device-card camera-card" id="live-camera" data-url="{% url 'frontend:live-viewer' device.pk %}" data-state="idle">
-        <div class="device-card-heading"><div><h2>Camera trực tiếp</h2><p>Hình ảnh từ camera trên xe {{ device.vehicle.license_plate }}.</p></div><span class="camera-mode">LIVE VIEW</span></div>
-        <div class="camera-stage">
-          <div class="camera-placeholder"><span class="camera-symbol" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3"/></svg></span><h3>Sẵn sàng quan sát</h3><p>Bấm “Xem trực tiếp” để kết nối với camera.</p><small>Video chỉ truyền khi có người xem.</small></div>
-          <video id="live-video" autoplay muted playsinline controls hidden aria-label="Camera trực tiếp của {{ device.device_code }}"></video>
-        </div>
-        <div class="camera-controls"><p id="live-message" role="status" aria-live="polite">Chưa mở camera.</p><form id="live-controls">{% csrf_token %}<button class="button primary" type="submit">Xem trực tiếp</button><button class="button" type="button" id="live-stop" disabled>Dừng xem</button></form></div>
-        <p class="camera-footnote">Bạn có thể xem liên tục. Khi rời trang, phiên xem tự kết thúc.</p>
-      </section>
+  <section id="monitor" data-device-panel aria-label="Trạng thái thiết bị">
       <aside class="device-card device-health" aria-labelledby="health-title"><div data-device-id="{{ device.pk }}">
         <div class="device-card-heading"><div><h2 id="health-title">Tình trạng thiết bị</h2><p>Dữ liệu được cập nhật tự động.</p></div></div>
         <div class="device-card-body">
@@ -35,8 +25,6 @@
           <a class="device-inline-action" href="#configuration">Điều chỉnh cấu hình AI <span aria-hidden="true">→</span></a>
         </div>
       </div></aside>
-    </div>
-    <div class="device-info-note"><span aria-hidden="true">ⓘ</span><p><strong>Camera trực tiếp và AI hoạt động độc lập.</strong> Dừng xem camera không dừng giám sát AI hoặc ghi bằng chứng vi phạm trên thiết bị.</p></div>
   </section>
   <section id="configuration" data-device-panel aria-labelledby="config-title">
     <div class="device-config-grid">
@@ -67,5 +55,4 @@
 {{ parameter_labels|json_script:'device-parameter-labels' }}
 <script src="{% static 'js/device-ui.js' %}" defer></script>
 <script src="{% static 'js/iot-status.js' %}" defer></script>
-<script src="{% static 'js/live-camera.js' %}" defer></script>
 {% endblock %}

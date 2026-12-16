@@ -73,7 +73,7 @@ Khóa thiết bị bị thu hồi không được nhận thông tin tài xế.
 
 `POST /api/v1/device/sessions/start/`, multipart gồm đúng frame (JPEG toàn cảnh, tối đa 1280×720, 2 MiB) và captured_at (ISO 8601 có timezone).
 
-Ảnh phải mới trong 60 giây, cho phép nhanh tối đa 5 giây, kể cả khi DEVICE_API_CHECK_FRAME_AGE=false cho endpoint test nhận diện cũ. Frame được xử lý trong RAM theo pipeline hiện có, không lưu vào phiên.
+Không kiểm tra tuổi ảnh hoặc độ lệch giờ Pi so với server; không còn lỗi STALE_FRAME. `captured_at` vẫn phải là ISO 8601 có múi giờ. Frame được xử lý trong RAM theo pipeline hiện có, không lưu vào phiên. Thời gian bắt đầu phiên lấy theo giờ server.
 
 Server nhận diện → kiểm tra quyền lái → tạo phiên trong transaction. Không nhận driver_id/vehicle_id/assignment_id do Pi cung cấp. Không gọi HF trong lúc giữ khóa database.
 
@@ -102,7 +102,6 @@ Pi chỉ coi mở phiên thành công khi HTTP 201 và code=SESSION_STARTED. Kh�
 | 403 | NO_SCHEDULED_SHIFT | Ngoài ca, chưa có lịch hoặc ca đã hủy; admin kiểm tra lịch |
 | 409 | SHIFT_AMBIGUOUS | Có nhiều ca phù hợp; admin kiểm tra |
 | 409 | DRIVER_SESSION_ALREADY_ACTIVE | Tài xế còn phiên mở trên xe khác; cần kết thúc phiên đó |
-| 422 | STALE_FRAME | Chụp ảnh mới, kiểm tra đồng hồ |
 | 401 | DEVICE_UNAUTHORIZED | Kiểm tra/cấp lại khóa |
 
 Lỗi ảnh/HF/trạng thái thiết bị và xe giữ mã của API cũ. Sau HF, server kiểm tra lại khóa/thiết bị, hồ sơ và phân công trước khi tạo phiên.

@@ -1,9 +1,8 @@
 # Hệ thống quản lý và giám sát tài xế lái xe
 
-> **Livecam và bằng chứng video:** backend/web đã bổ sung phiên xem theo thiết bị,
-> MQTT điều khiển live và upload video riêng tư lên Cloudinary. Cần triển khai
-> MediaMTX và tích hợp runtime Pi để dùng thực tế. Xem
-> [triển khai server](docs/live_video_deployment.md) và
+> **Video bằng chứng:** Pi tự upload Cloudinary rồi gửi sự kiện/video về Django.
+> Chức năng livecam đã được gỡ; MQTT chỉ phục vụ cấu hình AI và trạng thái thiết bị.
+> Xem [triển khai server](docs/video_evidence_deployment.md) và
 > [tài liệu bàn giao Raspberry Pi](docs/raspberry_pi_video.md).
 
 > **Cập nhật 25/10/2026:** Đã có API Raspberry Pi mở/kết thúc phiên lái, kiểm tra hồ sơ/GPLX/phân công và đọc phiên hiện tại qua context. Xem [API phiên lái](docs/session_api.md). Endpoint nhận diện cũ vẫn chỉ trả danh tính; nhận vi phạm và heartbeat chưa triển khai.

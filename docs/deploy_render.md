@@ -61,7 +61,6 @@ Không upload .env. Nhập các giá trị trong tab Environment:
 | FACE_COSINE_MARGIN | Ngưỡng chênh lệch đang dùng; mặc định 0.05 |
 | HF_API_TOKEN | Chỉ cần nếu dịch vụ yêu cầu token |
 | DEVICE_API_REQUIRE_HTTPS | true |
-| DEVICE_API_CHECK_FRAME_AGE | true |
 
 Nếu endpoint nhận diện dùng tên trường file khác `file`, đặt FACE_SINGLE_FILE_FIELD.
 Render cung cấp RENDER_EXTERNAL_HOSTNAME; settings tự thêm host và CSRF origin.

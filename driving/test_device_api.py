@@ -95,6 +95,7 @@ class DeviceAPITests(TestCase):
         self.assertEqual(body['data']['device_code'], self.device.device_code)
         self.assertEqual(body['data']['frame']['quality'], 85)
         self.assertEqual(body['data']['frame']['max_width'], 1280)
+        self.assertIsNone(body['data']['max_frame_age_seconds'])
 
     def test_token_identifies_its_own_device_and_rejects_conflicting_code(self):
         vehicle = Vehicle.objects.create(vehicle_type=self.vehicle.vehicle_type, license_plate='TOKEN-OTHER')
@@ -152,13 +153,19 @@ class DeviceAPITests(TestCase):
         self.hf.assert_not_called()
 
     def test_capture_time_and_content_type(self):
-        for timestamp, code in [('invalid', 'INVALID_CAPTURE_TIME'), ('2026-01-01T12:00:00', 'INVALID_CAPTURE_TIME'),
-                                ((timezone.now()-timedelta(minutes=2)).isoformat(), 'STALE_FRAME'),
-                                ((timezone.now()+timedelta(minutes=2)).isoformat(), 'STALE_FRAME')]:
+        for timestamp, code in [('invalid', 'INVALID_CAPTURE_TIME'), ('2026-01-01T12:00:00', 'INVALID_CAPTURE_TIME')]:
             self.assertEqual(self.post(captured_at=timestamp).json()['code'], code)
         self.assertEqual(self.client.post(self.url, '{}', content_type='application/json',
                                          secure=True, **self.headers).status_code, 415)
         self.hf.assert_not_called()
+
+    def test_old_and_future_capture_times_do_not_block_face_matching(self):
+        # The retired age flag must not restore STALE_FRAME on older deployments.
+        for offset in (timedelta(days=-2), timedelta(days=2)):
+            with self.subTest(offset=offset):
+                response = self.post(captured_at=(timezone.now() + offset).isoformat())
+                self.assertEqual(response.json()['code'], 'DRIVER_VERIFIED')
+                self.assertTrue(response.json()['data']['verified'])
 
     def test_hf_timeout_unavailable_and_unusable_face(self):
         self.hf.side_effect = requests.Timeout()

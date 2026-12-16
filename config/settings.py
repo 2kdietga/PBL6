@@ -192,10 +192,6 @@ MQTT_PASSWORD = os.getenv('MQTT_PASSWORD', '')
 MQTT_CLIENT_ID = os.getenv('MQTT_CLIENT_ID', 'savelife-web-worker')
 MQTT_CA_CERT = os.getenv('MQTT_CA_CERT') or None
 
-# Dedicated media host; empty values disable live viewing safely.
-MEDIA_WEBRTC_URL = os.getenv('MEDIA_WEBRTC_URL', '').rstrip('/')
-MEDIA_PUBLISH_URL = os.getenv('MEDIA_PUBLISH_URL', '').rstrip('/')
-LIVE_LEASE_SECONDS = 60
 VIDEO_MAX_BYTES = 20 * 1024 * 1024
 VIDEO_MAX_SECONDS = 30
 
@@ -221,7 +217,5 @@ FACE_COSINE_THRESHOLD = os.getenv('FACE_COSINE_THRESHOLD', '')
 FACE_COSINE_MARGIN = float(os.getenv('FACE_COSINE_MARGIN', '0.05'))
 DEVICE_FRAME_MAX_BYTES = 2 * 1024 * 1024
 DEVICE_REQUEST_MAX_BYTES = DEVICE_FRAME_MAX_BYTES + 16 * 1024
-DEVICE_FRAME_MAX_AGE_SECONDS = 60
-# HTTP and older captures are allowed during Pi integration testing.
+# HTTP is configurable for Pi integration testing. Frame age is not checked.
 DEVICE_API_REQUIRE_HTTPS = os.getenv('DEVICE_API_REQUIRE_HTTPS', 'true' if os.getenv('RENDER') else 'false').lower() == 'true'
-DEVICE_API_CHECK_FRAME_AGE = os.getenv('DEVICE_API_CHECK_FRAME_AGE', 'true' if os.getenv('RENDER') else 'false').lower() == 'true'

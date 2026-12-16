@@ -64,6 +64,34 @@ class VideoTests(VideoEventFixture, TestCase):
         self.assertFalse(Evidence.objects.exists())
         self.assertFalse(VideoUpload.objects.exists())
 
+    def test_accept_cloudinary_admin_flat_and_nested_metadata_codec(self):
+        from uuid import uuid4
+        self.lookup.side_effect = None
+        for metadata in ({'codec': 'h264'}, {'video_metadata': {'video': {'codec': 'h264'}}},
+                         {'video_metadata': {'codec': 'h264'}}):
+            with self.subTest(metadata=metadata):
+                event_id = str(uuid4())
+                asset = self.asset(self.video(event_id)['public_id'])
+                del asset['video']
+                self.lookup.return_value = {**asset, **metadata}
+                response = self.send(event_id=event_id)
+                self.assertEqual(response.status_code, 201, response.content)
+
+    def test_flat_metadata_still_rejects_bad_codec_and_explains_duration_mismatch(self):
+        self.lookup.side_effect = None
+        asset = self.asset()
+        del asset['video']
+        self.lookup.return_value = {**asset, 'codec': 'mpeg4'}
+        response = self.send()
+        self.assertEqual(response.status_code, 422)
+        self.assertIn('H.264', response.json()['message'])
+        self.lookup.return_value = {**asset, 'codec': 'h264', 'duration': 4.4}
+        response = self.send()
+        self.assertEqual(response.status_code, 422)
+        self.assertIn('4.400s', response.json()['message'])
+        self.assertIn('15.000s', response.json()['message'])
+        self.assertFalse(Violation.objects.exists())
+
     def test_missing_remote_video_is_retryable(self):
         self.lookup.side_effect = cloudinary.api.NotFound('not uploaded')
         response = self.send()

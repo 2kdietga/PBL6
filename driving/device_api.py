@@ -226,10 +226,7 @@ def device_endpoint(method, *, require_ready=True):
                         code
                         and code != device.device_code
                     )
-                    or not check_password(
-                        authorization[7:],
-                        device.api_key_hash,
-                    )
+                    or not check_password(authorization[7:], device.api_key_hash)
                 ):
 
                     raise DeviceAPIError(
@@ -340,8 +337,7 @@ def context(request):
                 'max_bytes': settings.DEVICE_FRAME_MAX_BYTES,
             },
 
-            'max_frame_age_seconds':
-                settings.DEVICE_FRAME_MAX_AGE_SECONDS,
+            'max_frame_age_seconds': None,
 
             'matching': {
                 'metric': 'cosine_similarity',
@@ -515,26 +511,6 @@ def verify_uploaded_frame(request, *, on_verified=None):
             400,
             'FIX_REQUEST',
         )
-
-    # ==================================================
-    # Bật bằng DEVICE_API_CHECK_FRAME_AGE=true khi cần kiểm tra ảnh mới.
-    # ==================================================
-
-    if on_verified is not None or settings.DEVICE_API_CHECK_FRAME_AGE:
-        age = (
-            timezone.now() - captured_at
-        ).total_seconds()
-
-        if (
-            age < -5
-            or age > settings.DEVICE_FRAME_MAX_AGE_SECONDS
-        ):
-            raise DeviceAPIError(
-                'STALE_FRAME',
-                'Ảnh đã cũ hoặc đồng hồ Pi sai.',
-                422,
-                'CAPTURE_AGAIN',
-            )
 
     # ==================================================
     # 2. Kiểm tra frame

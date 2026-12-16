@@ -4,14 +4,11 @@ from violations import views as violation_views
 from driving import shift_views
 from . import assignment_views
 from device_control import views as iot_views
-from device_control import live
 from violations import video_api
 
 app_name = 'frontend'
 
 urlpatterns = [
-    path('media/auth/', live.media_auth, name='media-auth'),
-    path('iot/<int:pk>/live/', live.viewer, name='live-viewer'),
     path('evidence/<int:pk>/play/', video_api.play, name='evidence-play'),
     path('face-jobs/<int:pk>/status/', views.face_job_status, name='face-job-status'),
     path('face-jobs/<int:pk>/retry/', views.face_job_retry, name='face-job-retry'),
