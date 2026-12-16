@@ -116,6 +116,22 @@ def save_shift(form, user):
 
 
 @transaction.atomic
+def delete_shift(pk, version, user):
+    require_admin(user)
+    original = DrivingShift.objects.get(pk=pk)
+    lock_assignments([original.assignment_id, original.second_assignment_id])
+    shift = DrivingShift.objects.select_for_update().get(pk=pk)
+    require_revision(version, shift)
+    if shift.sessions.exists():
+        raise ValidationError('Không thể xóa lịch đã có phiên lái, kể cả phiên đã kết thúc.')
+    ShiftAudit.objects.create(shift=shift, actor=user, actor_name=user.username,
+        action='Xóa lịch', before={'id': shift.pk, **snapshot(shift)}, after={},
+        reason=f'Xóa ca #{shift.pk} chưa có phiên lái.')
+    # Keep audit history and any replacement shift; sessions retain PROTECT.
+    shift.delete()
+
+
+@transaction.atomic
 def correct_shift(pk, form, user):
     require_admin(user)
     original = DrivingShift.objects.get(pk=pk)

@@ -83,7 +83,7 @@ class DrivingSession(models.Model):
 
 
 class DrivingShift(models.Model):
-    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT,
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name='replacement', editable=False)
     class Decision(models.TextChoices):
         ON_TIME = 'ON_TIME', 'Đúng giờ'
@@ -154,7 +154,7 @@ class DrivingShift(models.Model):
 
 
 class ShiftAudit(models.Model):
-    shift = models.ForeignKey(DrivingShift, on_delete=models.PROTECT, related_name='audits')
+    shift = models.ForeignKey(DrivingShift, null=True, blank=True, on_delete=models.SET_NULL, related_name='audits')
     actor = models.ForeignKey('accounts.User', null=True, on_delete=models.SET_NULL)
     actor_name = models.CharField(max_length=150)
     action = models.CharField(max_length=30)

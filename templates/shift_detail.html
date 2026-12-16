@@ -24,4 +24,5 @@
 </div></section>
 </div></div>
 {% if is_admin %}<details class="driver-disclosure"><summary>Lịch sử thay đổi</summary>{% for audit in audits %}<p><strong>{{ audit.action }}</strong> · {{ audit.actor_name }} · {{ audit.created_at|date:'d/m/Y H:i' }}{% if audit.reason %}<br>{{ audit.reason|linebreaksbr }}{% endif %}</p><details><summary>Dữ liệu trước / sau</summary><pre class="embedding-vector">{{ audit.before }}</pre><pre class="embedding-vector">{{ audit.after }}</pre></details>{% endfor %}</details>{% endif %}
+{% if is_admin and can_delete %}<section class="card"><div class="card-body"><h2>Xóa lịch lái</h2><p>Lịch này chưa có phiên lái. Xóa lịch sẽ gỡ ca khỏi lịch và báo cáo.</p><form method="post" action="{% url 'frontend:shift-delete' shift.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}"><button class="button danger" type="submit" data-confirm="Xóa lịch lái này? Không thể hoàn tác.">Xóa lịch lái</button></form></div></section>{% endif %}
 {% endblock %}

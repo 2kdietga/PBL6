@@ -15,7 +15,7 @@ from vehicles.models import Vehicle
 from frontend.views import admin_required, is_admin, page
 from .models import DrivingShift, DrivingSession
 from .shift_forms import ShiftForm, ShiftCorrectionForm
-from .shift_services import attendance, monthly_summaries, save_shift, shift_action, correct_shift
+from .shift_services import attendance, monthly_summaries, save_shift, shift_action, correct_shift, delete_shift
 
 
 def visible(user):
@@ -84,7 +84,24 @@ def detail(request, pk):
                 my_explanation=shift.second_explanation if second_driver else shift.explanation,
                 can_correct=not shift.cancelled and not shift.decision and not actual['active'],
                 can_edit=not shift.cancelled and not shift.decision and shift.start_at > timezone.now() and not actual['count'],
+                can_delete=not actual['count'],
                 decisions=DrivingShift.Decision.choices)
+
+
+@admin_required
+@require_POST
+def delete(request, pk):
+    get_object_or_404(DrivingShift, pk=pk)
+    try:
+        delete_shift(pk, request.POST.get('version'), request.user)
+    except DrivingShift.DoesNotExist:
+        messages.info(request, 'Lịch lái này đã được xóa.')
+    except ValidationError as exc:
+        messages.error(request, ' '.join(exc.messages))
+        return redirect('frontend:shift-detail', pk=pk)
+    else:
+        messages.success(request, 'Đã xóa lịch lái chưa có phiên.')
+    return redirect('frontend:shifts')
 
 
 @admin_required

@@ -11,12 +11,124 @@ from accounts.models import User, DriverProfile
 from vehicles.models import VehicleType, Vehicle, DriverVehicleAssignment
 from .models import DrivingShift, DrivingSession, ShiftAudit
 from .shift_forms import ShiftForm, ShiftCorrectionForm
-from .shift_services import correct_shift
+from .shift_services import correct_shift, delete_shift
 from .shift_services import attendance, save_shift, shift_action, select_shift, monthly_summary, monthly_summaries
 from .device_protocol import DeviceAPIError
 
 
 class ShiftTests(TestCase):
+    def test_delete_unused_shift_keeps_audit_and_removes_from_calendar(self):
+        shift = save_shift(ShiftForm(self.payload()), self.admin)
+        pk = shift.pk
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('frontend:shift-detail', args=[pk])),
+                            reverse('frontend:shift-delete', args=[pk]))
+        response = self.client.post(reverse('frontend:shift-delete', args=[pk]), {'version': revision(shift)})
+        self.assertRedirects(response, reverse('frontend:shifts'))
+        self.assertFalse(DrivingShift.objects.filter(pk=pk).exists())
+        logs = ShiftAudit.objects.filter(shift__isnull=True)
+        self.assertEqual(logs.count(), 2)
+        deletion = logs.get(action='Xóa lịch')
+        self.assertEqual(deletion.before['id'], pk)
+        self.assertEqual(deletion.actor, self.admin)
+        self.assertEqual(monthly_summary(self.driver, timezone.localdate(shift.start_at))['total'], 0)
+
+    def test_delete_blocks_started_and_ended_sessions_including_second_driver(self):
+        second = self.second_assignment()
+        for assignment, status in ((self.assignment, 'STARTED'), (second, 'ENDED')):
+            with self.subTest(status=status):
+                shift = self.create(second_assignment=second)
+                session = DrivingSession.objects.create(assignment=assignment, shift=shift,
+                    status=status, started_at=shift.start_at,
+                    ended_at=shift.end_at if status == 'ENDED' else None)
+                with self.assertRaisesMessage(ValidationError, 'Không thể xóa lịch đã có phiên lái'):
+                    delete_shift(shift.pk, revision(shift), self.admin)
+                self.client.force_login(self.admin)
+                detail = reverse('frontend:shift-detail', args=[shift.pk])
+                self.assertNotContains(self.client.get(detail), reverse('frontend:shift-delete', args=[shift.pk]))
+                response = self.client.post(reverse('frontend:shift-delete', args=[shift.pk]), {'version': revision(shift)})
+                self.assertRedirects(response, detail)
+                self.assertTrue(DrivingSession.objects.filter(pk=session.pk).exists())
+                self.assertTrue(DrivingShift.objects.filter(pk=shift.pk).exists())
+                self.assertFalse(ShiftAudit.objects.filter(action='Xóa lịch').exists())
+
+    def test_delete_requires_admin_post_csrf_and_current_revision(self):
+        from django.core.exceptions import PermissionDenied
+        shift = self.create()
+        url = reverse('frontend:shift-delete', args=[shift.pk])
+        with self.assertRaises(PermissionDenied):
+            delete_shift(shift.pk, revision(shift), self.user)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post(url, {'version': revision(shift)}).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        secure = Client(enforce_csrf_checks=True)
+        secure.force_login(self.admin)
+        self.assertEqual(secure.post(url, {'version': revision(shift)}).status_code, 403)
+        for version in ('', 'stale'):
+            with self.assertRaises(ValidationError):
+                delete_shift(shift.pk, version, self.admin)
+        self.assertTrue(DrivingShift.objects.filter(pk=shift.pk).exists())
+
+    def test_delete_unused_past_cancelled_or_reviewed_shift(self):
+        for values in ({'start_at': self.now-timedelta(hours=5), 'end_at': self.now-timedelta(hours=1)},
+                       {'cancelled': True}, {'decision': 'EXCUSED'}):
+            with self.subTest(values=values):
+                shift = self.create(**values)
+                pk = shift.pk
+                delete_shift(pk, revision(shift), self.admin)
+                self.assertFalse(DrivingShift.objects.filter(pk=pk).exists())
+
+    def test_delete_unused_original_preserves_replacement_and_its_sessions(self):
+        old = self.create(start_at=self.now-timedelta(hours=3), end_at=self.now-timedelta(hours=1), cancelled=True)
+        replacement = self.create(replaces=old)
+        session = DrivingSession.objects.create(assignment=self.assignment, shift=replacement,
+            started_at=replacement.start_at, ended_at=replacement.end_at, status='ENDED')
+        delete_shift(old.pk, revision(old), self.admin)
+        replacement.refresh_from_db()
+        session.refresh_from_db()
+        self.assertIsNone(replacement.replaces_id)
+        self.assertEqual(session.shift_id, replacement.pk)
+
+    def test_vehicle_first_form_rejects_assignments_from_another_vehicle(self):
+        elsewhere = DriverVehicleAssignment.objects.create(driver=self.other_driver,
+            vehicle=self.vehicle2, start_at=self.now)
+        form = ShiftForm(self.payload(vehicle=self.vehicle2.pk))
+        self.assertFalse(form.is_valid())
+        self.assertIn('assignment', form.errors)
+        form = ShiftForm(self.payload(second_assignment=elsewhere.pk))
+        self.assertFalse(form.is_valid())
+        self.assertIn('second_assignment', form.errors)
+        data = self.payload()
+        data.pop('vehicle')
+        form = ShiftForm(data)
+        self.assertFalse(form.is_valid())
+        self.assertIn('vehicle', form.errors)
+
+    def test_vehicle_first_form_preserves_edit_and_failed_post_selection(self):
+        shift = self.create()
+        form = ShiftForm(instance=shift)
+        self.assertEqual(form.initial['vehicle'], self.vehicle.pk)
+        self.assertTrue(form.fields['vehicle'].disabled)
+        form = ShiftCorrectionForm(original=shift, initial={'assignment': self.assignment})
+        self.assertEqual(form.initial['vehicle'], self.vehicle.pk)
+        self.assertFalse(form.fields['vehicle'].disabled)
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse('frontend:shift-create'), self.payload(end_at=self.now))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(str(response.context['form']['vehicle'].value()), str(self.vehicle.pk))
+        self.assertEqual(str(response.context['form']['assignment'].value()), str(self.assignment.pk))
+
+    def test_vehicle_first_page_has_ordered_fields_and_assignment_filter_data(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('frontend:shift-create'))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertLess(html.index('name="vehicle"'), html.index('name="assignment"'))
+        self.assertContains(response, f'data-vehicle="{self.vehicle.pk}"')
+        self.assertContains(response, f'data-driver="{self.driver.pk}"')
+        self.assertContains(response, 'js/shift-form.js')
+
     def second_assignment(self):
         return DriverVehicleAssignment.objects.create(driver=self.other_driver, vehicle=self.vehicle,
             start_at=self.assignment.start_at, end_at=self.assignment.end_at)
@@ -185,6 +297,7 @@ class ShiftTests(TestCase):
         values = dict(assignment=self.assignment.pk, start_at=self.now+timedelta(hours=1),
             end_at=self.now+timedelta(hours=5), early_minutes=15, grace_minutes=5, note='Route A')
         values.update(kwargs)
+        values.setdefault('vehicle', DriverVehicleAssignment.objects.get(pk=values['assignment']).vehicle_id)
         return values
 
     def test_create_edit_audit_and_stale_form(self):
@@ -211,7 +324,7 @@ class ShiftTests(TestCase):
         ids = set(form.fields['assignment'].queryset.values_list('pk', flat=True))
         self.assertEqual(ids, {self.assignment.pk, future.pk})
         label = form.fields['assignment'].label_from_instance(future)
-        self.assertIn(self.vehicle.license_plate, label)
+        self.assertIn(self.driver.full_name, label)
         self.assertIn(timezone.localtime(future.start_at).strftime('%d/%m/%Y %H:%M'), label)
         self.assertIn('Không thời hạn', label)
         invalid = ShiftForm(self.payload(assignment=expired.pk))

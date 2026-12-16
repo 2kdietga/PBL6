@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load status_tags %}
+{% load status_tags static %}
 {% block content %}
 <div class="form-page">
   <div class="page-heading"><div>{% if back_url %}<a class="back-link" href="{{ back_url }}">← Về danh sách</a>{% else %}<p class="eyebrow">Thông tin cá nhân</p>{% endif %}<h1>{{ title }}</h1></div>{% if status %}{% status_badge status_code status %}{% endif %}</div>
@@ -10,4 +10,5 @@
   <section class="card"><div class="card-header"><h2>Thông tin chi tiết</h2><small><span class="required-mark">*</span> Bắt buộc</small></div><div class="card-body"><form method="post" enctype="multipart/form-data">{% csrf_token %}{% include 'includes/fields.html' %}<div class="form-actions">{% if back_url %}<a class="button subtle" href="{{ back_url }}">Hủy</a>{% endif %}<button class="button primary">Lưu thông tin</button></div></form></div></section>
   {% if end_assignment %}<section class="card"><div class="card-body"><h2>Kết thúc phân công trước hạn</h2><p>Kết thúc hiệu lực phân công tại thời điểm hiện tại và giữ lại lịch sử. Thao tác này không tự kết thúc phiên lái đang diễn ra.</p><form method="post" action="{% url 'frontend:assignment-end' end_assignment.pk %}">{% csrf_token %}<button class="button danger" type="submit" data-confirm="Kết thúc phân công này ngay bây giờ?">Kết thúc ngay</button></form></div></section>{% endif %}
 </div>
+{% if form.vehicle and form.assignment %}<script src="{% static 'js/shift-form.js' %}" defer></script>{% endif %}
 {% endblock %}

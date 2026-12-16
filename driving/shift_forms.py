@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from accounts.concurrency import revision
-from vehicles.models import DriverVehicleAssignment
+from vehicles.models import DriverVehicleAssignment, Vehicle
 from .models import DrivingShift
 
 
@@ -11,14 +11,28 @@ class AssignmentChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, assignment):
         start = timezone.localtime(assignment.start_at).strftime('%d/%m/%Y %H:%M')
         end = timezone.localtime(assignment.end_at).strftime('%d/%m/%Y %H:%M') if assignment.end_at else 'Không thời hạn'
-        return f'{assignment.driver.full_name} · {assignment.vehicle.license_plate} · {start} → {end}'
+        return f'{assignment.driver.full_name} · {start} → {end}'
+
+
+class AssignmentSelect(forms.Select):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        if value and hasattr(value, 'instance'):
+            option['attrs']['data-vehicle'] = value.instance.vehicle_id
+            option['attrs']['data-driver'] = value.instance.driver_id
+        return option
 
 
 class ShiftForm(forms.ModelForm):
-    assignment = AssignmentChoiceField(queryset=DriverVehicleAssignment.objects.none(), label='Phân công tài xế / xe',
-        help_text='Chỉ hiển thị phân công chưa hết hạn, gồm cả phân công sắp bắt đầu.')
+    vehicle = forms.ModelChoiceField(queryset=Vehicle.objects.order_by('license_plate'), label='Xe',
+        help_text='Chọn xe trước để xem các tài xế được phân công cho xe này.',
+        widget=forms.Select(attrs={'data-shift-vehicle': ''}))
+    assignment = AssignmentChoiceField(queryset=DriverVehicleAssignment.objects.none(), label='Tài xế',
+        widget=AssignmentSelect(attrs={'data-shift-driver': 'primary'}),
+        help_text='Chọn tài xế được phân công cho xe đã chọn; gồm cả phân công sắp bắt đầu.')
     version = forms.CharField(widget=forms.HiddenInput, required=False)
     second_assignment = AssignmentChoiceField(queryset=DriverVehicleAssignment.objects.none(), required=False,
+        widget=AssignmentSelect(attrs={'data-shift-driver': 'secondary'}),
         label='Tài xế thứ hai (không bắt buộc)',
         help_text='Chọn phân công của tài xế khác trên cùng xe. Hai người thay phiên lái trong cùng ca.')
     reason = forms.CharField(label='Lý do sửa lịch', required=False, max_length=2000)
@@ -43,14 +57,34 @@ class ShiftForm(forms.ModelForm):
         else:
             assignments = assignments.filter(Q(end_at__isnull=True) | Q(end_at__gt=timezone.now()))
         self.fields['assignment'].queryset = assignments.order_by('driver__full_name', 'start_at', 'pk')
+        self.order_fields(('vehicle', 'assignment', 'second_assignment', 'start_at', 'end_at',
+                           'early_minutes', 'grace_minutes', 'note', 'reason', 'version'))
+        initial_assignment = self.initial.get('assignment')
+        if initial_assignment:
+            if not isinstance(initial_assignment, DriverVehicleAssignment):
+                initial_assignment = DriverVehicleAssignment.objects.filter(pk=initial_assignment).first()
+            if initial_assignment:
+                self.initial['vehicle'] = initial_assignment.vehicle_id
         self.initial['version'] = revision(self.instance)
         self.fields['early_minutes'].max_value = 120
         self.fields['grace_minutes'].max_value = 60
         self.fields['note'].max_length = 2000
         if self.instance.pk:
+            self.fields['vehicle'].disabled = True
+            self.fields['vehicle'].help_text = 'Xe gắn với ca này; dùng điều chỉnh lịch nếu đã chọn nhầm xe.'
             self.fields['assignment'].disabled = True
             self.fields['assignment'].help_text = 'Phân công gắn với ca này; không thể thay đổi.'
             self.fields['reason'].required = True
+
+    def clean(self):
+        cleaned = super().clean()
+        vehicle = cleaned.get('vehicle')
+        if vehicle:
+            for name in ('assignment', 'second_assignment'):
+                assignment = cleaned.get(name)
+                if assignment and assignment.vehicle_id != vehicle.pk:
+                    self.add_error(name, 'Tài xế phải được phân công cho xe đã chọn.')
+        return cleaned
 
     def clean_start_at(self):
         value = self.cleaned_data['start_at']

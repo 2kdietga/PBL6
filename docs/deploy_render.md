@@ -36,6 +36,14 @@ thêm biến môi trường, Redis, service hay migration mới cho livecam. N�
 Client Pi gửi heartbeat mỗi 20 giây và chỉ truyền JPEG khi admin bật xem.
 Hướng dẫn cài/chạy Pi và nghiệm thu: [livecam_websocket.md](livecam_websocket.md).
 
+## Xóa lịch lái chưa có phiên
+
+Admin mở chi tiết ca → **Xóa lịch lái**. Chỉ lịch chưa có bất kỳ phiên lái nào
+mới được xóa; phiên đã kết thúc cũng chặn xóa. Server kiểm tra lại trong
+transaction trước khi xóa. Nhật ký được giữ lại, ca thay thế (nếu có) được giữ.
+Migration `driving.0008` cho phép giữ nhật ký sau khi xóa ca; `bash start.sh`
+tự chạy migration khi deploy commit mới. Không cần đổi Environment hay lệnh start.
+
 ## 1. Web Service dùng database đã có
 
 Push code lên GitHub, tạo Render **Web Service**, runtime **Python**.
