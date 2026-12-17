@@ -65,7 +65,6 @@ class CameraConsumer(AsyncWebsocketConsumer):
         self.room = room
         room.camera = self
         self.checked_at = time.monotonic()
-        self.last_frame = 0
         await self.accept()
         await camera_state(room)
 
@@ -81,11 +80,9 @@ class CameraConsumer(AsyncWebsocketConsumer):
             if len(bytes_data) > MAX_FRAME or not bytes_data.startswith(b'\xff\xd8') or not bytes_data.endswith(b'\xff\xd9'):
                 await self.close(code=4400)
                 return
-            if self.room.viewers and now - self.last_frame >= 1 / 15:
+            if self.room.viewers:
                 self.room.frame = bytes_data
                 self.room.version += 1
-                self.last_frame = now
-            await self.send(text_data='{"type":"ack"}')
         elif text_data is not None:
             await camera_state(self.room)
 
@@ -110,9 +107,8 @@ class ViewerConsumer(AsyncWebsocketConsumer):
             return
         self.room = ROOMS.setdefault(self.pk, Room())
         self.room.viewers.add(self)
-        self.ready = True
         self.sent_version = self.room.version
-        self.last_ack = time.monotonic()
+        self.last_heartbeat = time.monotonic()
         await self.accept()
         await camera_state(self.room)
         self.pump = asyncio.create_task(self.frames())
@@ -121,23 +117,19 @@ class ViewerConsumer(AsyncWebsocketConsumer):
         try:
             while True:
                 await asyncio.sleep(1 / 15)
-                if time.monotonic() - self.last_ack > 60:
+                if time.monotonic() - self.last_heartbeat > 60:
                     await self.close(code=4408)
                     return
                 room = self.room
-                if self.ready and room.frame is not None and self.sent_version != room.version:
-                    self.ready = False
+                if room.frame is not None and self.sent_version != room.version:
                     self.sent_version = room.version
                     await asyncio.wait_for(self.send(bytes_data=room.frame), timeout=5)
         except (asyncio.TimeoutError, OSError):
             await self.close(code=4408)
 
     async def receive(self, text_data=None, bytes_data=None):
-        if text_data == 'ack':
-            self.ready = True
-            self.last_ack = time.monotonic()
-        elif text_data == 'heartbeat':
-            self.last_ack = time.monotonic()
+        if text_data == 'heartbeat':
+            self.last_heartbeat = time.monotonic()
             await self.send(text_data=json.dumps({'type': 'status', 'online': self.room.camera is not None}))
 
     async def disconnect(self, code):

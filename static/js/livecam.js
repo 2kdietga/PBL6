@@ -6,12 +6,38 @@
   const image = panel.querySelector('[data-livecam-image]');
   let wanted = false, socket, retry, heartbeat, watchdog, objectURL;
   let delay = 1000, lastFrame = 0;
+  let loading = false, latestFrame = null;
 
   function clearImage() {
+    loading = false;
+    latestFrame = null;
+    image.onload = image.onerror = null;
     image.hidden = true;
     image.removeAttribute('src');
     if (objectURL) URL.revokeObjectURL(objectURL);
     objectURL = null;
+  }
+  function showFrame(frame, ws) {
+    loading = true;
+    const nextURL = URL.createObjectURL(frame);
+    if (objectURL) URL.revokeObjectURL(objectURL);
+    objectURL = nextURL;
+    function complete(loaded) {
+      if (socket !== ws || !wanted || objectURL !== nextURL) return;
+      loading = false;
+      if (loaded) {
+        lastFrame = Date.now();
+        image.hidden = false;
+        status.textContent = 'Đang xem trực tiếp';
+      }
+      // Decode one image at a time; overwrite waiting frames instead of queuing.
+      const next = latestFrame;
+      latestFrame = null;
+      if (next) showFrame(next, ws);
+    }
+    image.onload = () => complete(true);
+    image.onerror = () => complete(false);
+    image.src = nextURL;
   }
   function stop() {
     wanted = false;
@@ -54,20 +80,8 @@
         }
         return;
       }
-      const nextURL = URL.createObjectURL(event.data);
-      if (objectURL) URL.revokeObjectURL(objectURL);
-      objectURL = nextURL;
-      image.onload = () => {
-        if (socket !== ws || !wanted) return;
-        lastFrame = Date.now();
-        image.hidden = false;
-        status.textContent = 'Đang xem trực tiếp';
-        if (ws.readyState === WebSocket.OPEN) ws.send('ack');
-      };
-      image.onerror = () => {
-        if (ws.readyState === WebSocket.OPEN) ws.send('ack');
-      };
-      image.src = nextURL;
+      if (loading) latestFrame = event.data;
+      else showFrame(event.data, ws);
     };
     ws.onclose = event => {
       if (socket !== ws) return;

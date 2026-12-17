@@ -3,8 +3,15 @@
 Pi gửi JPEG binary qua WSS đến web; web chuyển ảnh cho admin đang xem. Mặc định
 640 px chiều ngang, JPEG quality 65, 10 FPS; tối đa 15 FPS và 512 KiB/frame.
 Không lưu video/ảnh vào database hay Cloudinary. Khi không có người xem, Pi chỉ
-gửi heartbeat mỗi 20 giây. Frame cũ được thay bằng frame mới; mỗi người xem chỉ
-nhận frame tiếp theo sau khi trình duyệt xác nhận đã tải ảnh trước.
+gửi heartbeat mỗi 20 giây. Không dùng ACK cho từng frame ở cả hai chặng.
+Server chỉ giữ frame mới nhất và gửi tối đa 15 FPS; nếu đang gửi chậm thì các
+frame đến sau ghi đè nhau, lần gửi tiếp theo lấy frame mới nhất. Trình duyệt
+giải mã một ảnh mỗi lần và chỉ giữ ảnh chờ mới nhất, bỏ các ảnh chờ cũ.
+WebSocket/TCP vẫn có bộ đệm truyền tải riêng; cơ chế này bỏ hàng đợi frame ở
+tầng ứng dụng, không loại bỏ mọi độ trễ khi mạng nghẽn.
+
+Khi cập nhật phiên bản không ACK, deploy lại web và thay module
+`livecam_client.py` trên Pi, rồi khởi động lại chương trình Pi.
 
 ## Deploy commit mới trên Render
 

@@ -88,17 +88,30 @@ class LivecamTests(TransactionTestCase):
             async with self.socket(f'/ws/livecam/view/{self.device.pk}/', self.viewer_headers()) as viewer:
                 self.assertEqual((await viewer.receive_output())['type'], 'websocket.accept')
                 self.assertIn('true', (await camera.receive_output())['text'])
+                consumer = next(iter(ROOMS[self.device.pk].viewers))
+                original_send = consumer.send
+                sending = asyncio.Event()
+                release = asyncio.Event()
+
+                async def slow_send(text_data=None, bytes_data=None, close=False):
+                    if bytes_data == frame:
+                        sending.set()
+                        await release.wait()
+                    await original_send(text_data=text_data, bytes_data=bytes_data, close=close)
+
+                consumer.send = slow_send
                 await camera.send_input({'type': 'websocket.receive', 'bytes': frame})
-                self.assertIn('ack', (await camera.receive_output())['text'])
-                self.assertEqual((await viewer.receive_output())['bytes'], frame)
-                # While viewer hasn't ACKed, new frames replace RAM, not a queue.
-                for marker in (b'second', b'newest'):
-                    await asyncio.sleep(.08)
+                await asyncio.wait_for(sending.wait(), timeout=1)
+                # While a write is slow, frames 2 and 3 are replaced by frame 4.
+                for marker in (b'second', b'third', b'newest'):
                     await camera.send_input({'type': 'websocket.receive', 'bytes': b'\xff\xd8' + marker + b'\xff\xd9'})
-                    await camera.receive_output()
-                self.assertTrue(await viewer.receive_nothing(timeout=.1))
-                await viewer.send_input({'type': 'websocket.receive', 'text': 'ack'})
+                    self.assertTrue(await camera.receive_nothing(timeout=.02))
+                release.set()
+                self.assertEqual((await viewer.receive_output())['bytes'], frame)
                 self.assertEqual((await viewer.receive_output())['bytes'], b'\xff\xd8newest\xff\xd9')
+                # Subsequent delivery continues without any viewer ACK.
+                await camera.send_input({'type': 'websocket.receive', 'bytes': b'\xff\xd8next\xff\xd9'})
+                self.assertEqual((await viewer.receive_output())['bytes'], b'\xff\xd8next\xff\xd9')
             self.assertIn('false', (await camera.receive_output())['text'])
             self.assertIsNone(ROOMS[self.device.pk].frame)
 
@@ -144,11 +157,11 @@ class LivecamTests(TransactionTestCase):
                              additional_headers={'Cookie': self.cookie.decode()}) as viewer:
                     self.assertIn('true', camera.recv(timeout=2))
                     camera.send(b'\xff\xd8real transport\xff\xd9')
-                    self.assertIn('ack', camera.recv(timeout=2))
                     self.assertEqual(viewer.recv(timeout=2), b'\xff\xd8real transport\xff\xd9')
-                    viewer.send('ack')
+                    camera.send(b'\xff\xd8second frame\xff\xd9')
+                    self.assertEqual(viewer.recv(timeout=2), b'\xff\xd8second frame\xff\xd9')
                 self.assertIn('false', camera.recv(timeout=2))
-            # Exercise the provided Pi client's heartbeat/state/ACK loop too.
+            # Exercise the provided Pi client; multiple frames need no ACKs.
             client = LiveCamClient(f'http://127.0.0.1:{port}', 'PI01', self.key)
             client.start()
             try:
@@ -158,7 +171,9 @@ class LivecamTests(TransactionTestCase):
                     with client.lock:
                         client.latest = b'\xff\xd8Pi client\xff\xd9'
                     self.assertEqual(viewer.recv(timeout=3), b'\xff\xd8Pi client\xff\xd9')
-                    viewer.send('ack')
+                    with client.lock:
+                        client.latest = b'\xff\xd8Pi next\xff\xd9'
+                    self.assertEqual(viewer.recv(timeout=3), b'\xff\xd8Pi next\xff\xd9')
                 deadline = time.monotonic() + 3
                 while client.watching.is_set() and time.monotonic() < deadline:
                     time.sleep(.02)

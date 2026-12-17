@@ -20,11 +20,12 @@ function setup() {
     send(data) { this.sent.push(data); }
     close() { this.closed = true; }
   }
-  let next = 0, revoked = [];
+  let next = 0, revoked = [], created = [];
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../static/js/livecam.js'), 'utf8'), {
     document, WebSocket, location: { protocol: 'https:', host: 'demo.onrender.com', hash: '' },
     window: { addEventListener(name, handler) { windowEvents[name] = handler; } },
-    URL: { createObjectURL: () => `blob:${++next}`, revokeObjectURL: url => revoked.push(url) },
+    URL: { createObjectURL: frame => { created.push(frame); return `blob:${++next}`; },
+      revokeObjectURL: url => revoked.push(url) },
     setInterval(fn) { const id = ++next; intervals.set(id, fn); return id; },
     clearInterval(id) { intervals.delete(id); },
     setTimeout(fn) { const id = ++next; retries.set(id, fn); return id; },
@@ -37,10 +38,10 @@ function setup() {
     socket.onopen();
     return socket;
   }
-  return { button, status, image, sockets, open, document, documentEvents, intervals, retries, revoked };
+  return { button, status, image, sockets, open, document, documentEvents, intervals, retries, revoked, created };
 }
 
-test('livecam opens only on click, ACKs after image load, and frees resources on stop', () => {
+test('livecam opens only on click, displays without ACKs, and frees resources on stop', () => {
   const ui = setup();
   assert.equal(ui.sockets.length, 0);
   const ws = ui.open();
@@ -49,13 +50,41 @@ test('livecam opens only on click, ACKs after image load, and frees resources on
   ws.onmessage({ data: {} });
   assert.deepEqual(ws.sent, ['heartbeat']);
   ui.image.onload();
-  assert.deepEqual(ws.sent, ['heartbeat', 'ack']);
+  assert.deepEqual(ws.sent, ['heartbeat']);
   assert.equal(ui.image.hidden, false);
   ui.button.click();
   assert.equal(ws.closed, true);
   assert.equal(ui.image.hidden, true);
   assert.equal(ui.intervals.size, 0);
   assert.equal(ui.revoked.length, 1);
+});
+
+test('slow image decoding keeps only the newest waiting frame', () => {
+  const ui = setup();
+  const ws = ui.open();
+  const frames = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
+  for (const frame of frames) ws.onmessage({ data: frame });
+  assert.deepEqual(ui.created, [frames[0]]);
+  ui.image.onload();
+  assert.deepEqual(ui.created, [frames[0], frames[3]]);
+  ui.image.onload();
+  assert.equal(ui.image.hidden, false);
+  assert.deepEqual(ws.sent, ['heartbeat']);
+});
+
+test('failed decoding advances to the newest frame and stopping ignores stale loads', () => {
+  const ui = setup();
+  const ws = ui.open();
+  const first = {}, newest = {};
+  ws.onmessage({ data: first });
+  ws.onmessage({ data: newest });
+  ui.image.onerror();
+  assert.deepEqual(ui.created, [first, newest]);
+  const staleLoad = ui.image.onload;
+  ui.button.click();
+  staleLoad();
+  assert.equal(ui.image.hidden, true);
+  assert.deepEqual(ws.sent, ['heartbeat']);
 });
 
 test('changing device panel or hiding the browser tab stops the camera', () => {

@@ -72,29 +72,22 @@ class LiveCamClient:
                     logger.info('Livecam connected')
                     delay = 1
                     last_heartbeat = last_sent = 0
-                    pending = False
-                    pending_since = 0
                     while not self.stopped.is_set():
                         now = time.monotonic()
                         if now - last_heartbeat >= 20:
                             ws.send('{"type":"heartbeat"}')
                             last_heartbeat = now
-                        if pending and now - pending_since > 15:
-                            raise TimeoutError('Frame acknowledgement timed out')
-                        if self.watching.is_set() and not pending and now - last_sent >= self.interval:
+                        if self.watching.is_set() and now - last_sent >= self.interval:
                             with self.lock:
                                 jpeg, self.latest = self.latest, None
                             if jpeg:
                                 ws.send(jpeg)
-                                pending = True
-                                pending_since = last_sent = now
+                                last_sent = now
                         try:
                             message = json.loads(ws.recv(timeout=0.05))
                         except TimeoutError:
                             continue
-                        if message.get('type') == 'ack':
-                            pending = False
-                        elif message.get('type') == 'state':
+                        if message.get('type') == 'state':
                             if message.get('watching'):
                                 self.watching.set()
                             else:
