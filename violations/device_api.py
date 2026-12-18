@@ -134,7 +134,7 @@ def process_event(request, data):
         created = violation is None
         if created:
             violation = Violation.objects.create(session=session, source_device=device, event_id=event_id,
-                confidence=confidence, violation_type=kind, detected_at=detected_at, severity='MEDIUM', status='PENDING')
+                confidence=confidence, violation_type=kind, detected_at=detected_at, severity=kind.default_severity)
         evidence = Evidence.objects.create(violation=violation, type='VIDEO',
             authenticated=video['delivery_type'] == 'authenticated', url=asset['url'],
             cloudinary_public_id=video['public_id'], captured_at=video['started_at'])

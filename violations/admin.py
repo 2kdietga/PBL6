@@ -9,8 +9,12 @@ from .models import Appeal, Evidence, Violation, ViolationType, ViolationReview,
 @admin.register(ViolationType)
 class ViolationTypeAdmin(admin.ModelAdmin):
     form = ViolationTypeForm
-    list_display = ('code', 'name')
+    list_display = ('code', 'name', 'default_severity_label')
     search_fields = ('code', 'name')
+
+    @admin.display(description='Mức độ mặc định')
+    def default_severity_label(self, obj):
+        return obj.default_severity.label
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):

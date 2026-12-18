@@ -28,7 +28,8 @@ def review_violation(pk, data, reviewer):
         if hasattr(violation, 'appeal'):
             raise ValidationError('Chưa hỗ trợ xem xét lại vi phạm đã có kháng cáo.')
         violation.status = Violation.Status.PENDING
-        violation.save(update_fields=['status', 'updated_at'])
+        violation.severity = violation.violation_type.default_severity
+        violation.save(update_fields=['status', 'severity', 'updated_at'])
         ViolationReview.objects.create(violation=violation, reviewer=reviewer, reviewer_name=reviewer.username,
                                        action=action, before=before, after=review_snapshot(violation))
         return
@@ -51,6 +52,7 @@ def review_violation(pk, data, reviewer):
                 form.add_error(None, 'Bằng chứng có thông tin hoặc đường dẫn không hợp lệ. Chưa thể xác nhận vi phạm.')
                 return form
     violation = form.save(commit=False)
+    violation.severity = violation.violation_type.default_severity
     violation.status = Violation.Status.APPROVED if action == 'approve' else Violation.Status.REJECTED
     violation.save(update_fields=['violation_type', 'severity', 'admin_note', 'status', 'updated_at'])
     ViolationReview.objects.create(violation=violation, reviewer=reviewer, reviewer_name=reviewer.username,

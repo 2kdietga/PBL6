@@ -150,7 +150,7 @@ def dashboard(request):
 
 
 ENTITIES = {
-    'violation-types': (ViolationType, ViolationTypeForm, 'Loại vi phạm', ['Mã', 'Tên loại', 'Mô tả'], ['code', 'name', 'description']),
+    'violation-types': (ViolationType, ViolationTypeForm, 'Loại vi phạm', ['Mã', 'Tên loại', 'Mức độ mặc định', 'Mô tả'], ['code', 'name', 'description']),
     'vehicles': (Vehicle, VehicleForm, 'Phương tiện', ['Biển số', 'Loại xe', 'Hãng xe', 'GPLX yêu cầu', 'Trạng thái'], ['license_plate', 'vehicle_type__name', 'brand']),
     'catalogs': (VehicleType, VehicleTypeForm, 'Loại xe', ['Tên loại', 'Nhóm', 'Mô tả'], ['name', 'description']),
     'assignments': (DriverVehicleAssignment, AssignmentForm, 'Phân công xe', ['Tài xế', 'Phương tiện', 'Bắt đầu', 'Kết thúc'], ['driver__full_name', 'vehicle__license_plate']),
@@ -165,7 +165,7 @@ def display_date(value):
 
 
 def cells(key, obj):
-    if key == 'violation-types': return [obj.code, obj.name, obj.description]
+    if key == 'violation-types': return [obj.code, obj.name, obj.default_severity.label, obj.description]
     if key == 'vehicles': return [obj.license_plate, obj.vehicle_type.name, obj.brand, obj.required_license_class or 'Chưa đủ thông số', status_badge(obj.status, obj.get_status_display())]
     if key == 'catalogs': return [obj.name, obj.get_category_display(), obj.description]
     if key == 'drivers': return [obj.full_name, obj.phone, status_badge(obj.approval_status, obj.get_approval_status_display()), status_badge('ACTIVE' if obj.user.is_active else 'DISABLED', 'Hoạt động' if obj.user.is_active else 'Đã vô hiệu hóa')]

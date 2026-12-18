@@ -23,6 +23,14 @@ class ViolationType(models.Model):
     def normalize_code(value):
         return '_'.join(value.strip().upper().split())
 
+    @property
+    def default_severity(self):
+        if self.code in ('DROWSINESS', 'HEAD_NOD', 'PHONE_INTERACTION', 'PHONE_NEAR_EAR'):
+            return Violation.Severity.HIGH
+        if self.code in ('YAWNING', 'DRINKING_SUSPECTED'):
+            return Violation.Severity.LOW
+        return Violation.Severity.MEDIUM
+
     def save(self, *args, **kwargs):
         self.code = self.normalize_code(self.code)
         super().save(*args, **kwargs)
@@ -41,7 +49,7 @@ class Violation(models.Model):
     class Severity(models.TextChoices):
         LOW = 'LOW', 'Thấp'
         MEDIUM = 'MEDIUM', 'Trung bình'
-        HIGH = 'HIGH', 'Cao'
+        HIGH = 'HIGH', 'Nghiêm trọng'
 
     session = models.ForeignKey('driving.DrivingSession', on_delete=models.PROTECT, related_name='violations')
     source_device = models.ForeignKey('vehicles.Device', null=True, blank=True,
@@ -49,7 +57,7 @@ class Violation(models.Model):
     event_id = models.UUIDField(null=True, blank=True, editable=False)
     confidence = models.FloatField(null=True, blank=True)
     violation_type = models.ForeignKey(ViolationType, on_delete=models.PROTECT, related_name='violations')
-    severity = models.CharField(max_length=10, choices=Severity.choices)
+    severity = models.CharField(max_length=10, choices=Severity.choices, editable=False)
     detected_at = models.DateTimeField()
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     admin_note = models.TextField(blank=True, default='')

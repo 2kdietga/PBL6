@@ -13,11 +13,19 @@ class ViolationTypeForm(forms.ModelForm):
         return ViolationType.normalize_code(self.cleaned_data['code'])
 
 
+class ViolationTypeChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return f'{obj} — {obj.default_severity.label}'
+
+
 class ViolationReviewForm(forms.ModelForm):
+    violation_type = ViolationTypeChoiceField(queryset=ViolationType.objects.all(), label='Loại vi phạm',
+        help_text='Mức độ được xác định tự động theo loại vi phạm.')
+
     class Meta:
         model = Violation
-        fields = ('violation_type', 'severity', 'admin_note')
-        labels = dict(violation_type='Loại vi phạm', severity='Mức độ', admin_note='Ghi chú của quản trị viên')
+        fields = ('violation_type', 'admin_note')
+        labels = dict(admin_note='Ghi chú của quản trị viên')
 
 
 class AppealForm(forms.Form):

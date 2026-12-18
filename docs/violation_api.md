@@ -58,6 +58,7 @@ Body tối đa 8 KiB, đúng sáu trường cấp ngoài:
 - `session_id`: JSON integer, phiên được server cấp và thuộc đúng thiết bị/xe.
 - `confidence`: JSON number hữu hạn trong [0,1].
 - `violation_code`: mã loại vi phạm đã được tạo trong database.
+- Django gán mức độ theo mã loại. Khi quản trị viên đổi loại lúc duyệt, Django cập nhật mức độ theo loại mới.
 - Timestamp ISO 8601 có múi giờ. Clip chứa `detected_at`, dài tối đa 30 giây.
 - Sự kiện mới không cũ quá 24 giờ, không nhanh hơn server quá 3 phút; cho phép
   lệch tối đa 3 phút trước/sau phiên lái. Phiên đã kết thúc vẫn nhận trong khoảng này.
@@ -68,6 +69,12 @@ Django đọc asset bằng Cloudinary Admin API, kiểm tra public ID, delivery 
 MP4/H.264, thời lượng, dung lượng và URL HTTPS. Thời lượng thực tế được lệch tối
 đa 2 giây so với metadata clip. Chỉ khi hợp lệ mới tạo Violation, Evidence VIDEO
 và VideoUpload ready trong cùng transaction. Video không đi qua Django.
+
+| Mức độ | Mã loại |
+|---|---|
+| Nghiêm trọng (`HIGH`) | `DROWSINESS`, `HEAD_NOD`, `PHONE_INTERACTION`, `PHONE_NEAR_EAR` |
+| Trung bình (`MEDIUM`) | `DISTRACTED_LOOK_AWAY`, `DISTRACTED_LOOK_DOWN`, `FACE_NOT_VISIBLE` và các mã khác đã đăng ký |
+| Thấp (`LOW`) | `YAWNING`, `DRINKING_SUSPECTED` |
 
 ## 3. Response và retry
 
