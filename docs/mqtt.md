@@ -68,7 +68,7 @@ Lưu và khôi phục cấu hình.
 
 Hiển thị trạng thái trên dashboard quản trị.
 
-Chưa triển khai: OTA Update, thay model ONNX, điều khiển camera từ xa, streaming video hoặc cấu hình AI nâng cao.
+OTA ứng dụng đã có luồng kỹ thuật gửi ZIP, admin duyệt/triển khai và MQTT thông báo; xem [hướng dẫn OTA](ota_updates.md). Thay model ONNX riêng, điều khiển camera từ xa và cấu hình AI nâng cao chưa nằm trong phân hệ cấu hình này. Livecam hiện tại xem [livecam_websocket.md](livecam_websocket.md).
 
 2. Kiến trúc hệ thống mới
 

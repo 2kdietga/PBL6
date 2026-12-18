@@ -21,6 +21,7 @@ from .views import google_site_verification
 urlpatterns = [
     path('google647ba2ba1332fe05.html', google_site_verification),
     path('api/v1/device/', include('driving.device_urls')),
+    path('api/v1/device/ota/', include('firmware_ota.device_urls')),
     path('admin/', admin.site.urls),
     path('', include('frontend.urls')),
 ]

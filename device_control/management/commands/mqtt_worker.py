@@ -19,6 +19,7 @@ from device_control.protocol import valid_device_code, validate_parameters
 from device_control.services import handle_message
 from device_control.mqtt_client import create_client
 from device_control import worker_lease
+from firmware_ota.services import publish_updates
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +76,7 @@ class Command(BaseCommand):
         owner = uuid.uuid4().hex
         worker_lease.acquire(owner)
         pending = {}
+        ota_pending = {}
         replay = set()
         connected_at = None
         deadline = time.monotonic() + options['run_seconds'] if options['run_seconds'] else None
@@ -86,10 +88,12 @@ class Command(BaseCommand):
                     break
                 close_old_connections()
                 now = timezone.now()
+                ota_replay = False
                 if resync.is_set():
                     resync.clear()
                     connected_at = now
                     replay = set(AIConfig.objects.values_list('pk', flat=True))
+                    ota_replay = True
                 worker_lease.renew(owner, ready.is_set(), connected_at)
                 for _ in range(500):
                     try:
@@ -105,6 +109,7 @@ class Command(BaseCommand):
                     elif time.monotonic() - started > 30:
                         pending.pop(key)
                 if ready.is_set():
+                    publish_updates(client, ota_pending, replay=ota_replay)
                     configs = AIConfig.objects.select_related('device').filter(
                         Q(sync_status='pending') | Q(sync_status='sent', last_sent_at__lt=now - timedelta(seconds=30)) | Q(pk__in=replay)
                     ).order_by('last_sent_at', 'pk')[:100]

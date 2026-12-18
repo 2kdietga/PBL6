@@ -5,10 +5,17 @@ from driving import shift_views
 from . import assignment_views
 from device_control import views as iot_views
 from violations import video_api
+from firmware_ota import views as ota_views
 
 app_name = 'frontend'
 
 urlpatterns = [
+    path('ota/', ota_views.index, name='ota'),
+    path('ota/upload/', ota_views.upload, name='ota-upload'),
+    path('ota/<uuid:pk>/', ota_views.detail, name='ota-detail'),
+    path('ota/<uuid:pk>/download/', ota_views.download, name='ota-download'),
+    path('ota/<uuid:pk>/review/', ota_views.review, name='ota-review'),
+    path('ota/<uuid:pk>/deploy/', ota_views.deploy, name='ota-deploy'),
     path('evidence/<int:pk>/play/', video_api.play, name='evidence-play'),
     path('face-jobs/<int:pk>/status/', views.face_job_status, name='face-job-status'),
     path('face-jobs/<int:pk>/retry/', views.face_job_retry, name='face-job-retry'),

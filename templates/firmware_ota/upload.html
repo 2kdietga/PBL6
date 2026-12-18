@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-heading"><div><h1>Gửi bản phát hành</h1><p>Sau khi gửi, nội dung và file ZIP được khóa. Nếu cần sửa, gửi một phiên bản mới.</p></div></div>
+<section class="card"><div class="card-body"><form method="post" enctype="multipart/form-data">{% csrf_token %}{% include 'includes/fields.html' %}<div class="form-actions"><a class="button subtle" href="{% url 'frontend:ota' %}">Hủy</a><button class="button primary" type="submit">Upload và gửi duyệt</button></div></form></div></section>
+{% endblock %}

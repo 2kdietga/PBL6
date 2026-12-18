@@ -4,6 +4,9 @@ MQTT dùng cho cấu hình AI, heartbeat và trạng thái thiết bị. Không 
 livecam trong phiên bản hiện tại. Bằng chứng video gửi qua HTTPS/Cloudinary theo
 [raspberry_pi_video.md](raspberry_pi_video.md).
 
+OTA ứng dụng dùng thêm topic thông báo riêng; xem [ota_updates.md](ota_updates.md)
+để thêm ACL publish/subscribe `savelife/<device_code>/ota/desired`.
+
 ## Phần đã có trong repository
 
 - Menu **Thiết bị** (`/devices/`), dùng quyền ADMIN/superuser hiện tại.

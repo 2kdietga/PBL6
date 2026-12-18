@@ -1,5 +1,8 @@
 # Hệ thống quản lý và giám sát tài xế lái xe
 
+> OTA ứng dụng Raspberry Pi: kỹ thuật upload ZIP → admin duyệt và triển khai →
+> MQTT thông báo → Pi tải qua HTTPS. Xem [hướng dẫn OTA](docs/ota_updates.md).
+
 > **Video bằng chứng:** Pi tự upload Cloudinary rồi gửi sự kiện/video về Django.
 > Livecam JPEG qua WebSocket: admin mở xem ở chi tiết thiết bị; Pi chỉ truyền khi có người xem.
 > Xem [cài Pi và deploy livecam trên Render](docs/livecam_websocket.md).

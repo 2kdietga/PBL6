@@ -8,9 +8,10 @@ class User(AbstractUser):
     class Role(models.TextChoices):
         ADMIN = "ADMIN", "Admin"
         USER = "USER", "User"
+        TECHNICIAN = "TECHNICIAN", "Nhân viên kỹ thuật"
 
     role = models.CharField(
-        max_length=10,
+        max_length=16,
         choices=Role.choices,
         default=Role.USER,
     )

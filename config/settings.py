@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     'driving',
     'violations',
     'device_control',
+    'firmware_ota',
 ]
 
 MIDDLEWARE = [
@@ -80,6 +81,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'firmware_ota.middleware.TechnicianAccessMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -191,6 +193,10 @@ MQTT_USERNAME = os.getenv('MQTT_USERNAME', '')
 MQTT_PASSWORD = os.getenv('MQTT_PASSWORD', '')
 MQTT_CLIENT_ID = os.getenv('MQTT_CLIENT_ID', 'savelife-web-worker')
 MQTT_CA_CERT = os.getenv('MQTT_CA_CERT') or None
+
+# Private local artifacts: never expose this directory through MEDIA_URL/static.
+OTA_ROOT = Path(os.getenv('OTA_ROOT', str(BASE_DIR / '.runtime' / 'ota')))
+OTA_MAX_BYTES = 25 * 1024 * 1024
 
 VIDEO_MAX_BYTES = 20 * 1024 * 1024
 VIDEO_MAX_SECONDS = 30

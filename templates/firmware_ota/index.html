@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-heading"><div><h1>Phiên bản phần mềm</h1><p>Kỹ thuật gửi gói ZIP. Admin duyệt và chọn thiết bị triển khai.</p></div>{% if is_technician %}<a class="button primary" href="{% url 'frontend:ota-upload' %}">Gửi bản phát hành</a>{% endif %}</div>
+<section class="card"><div class="table-scroll" tabindex="0" role="region" aria-label="Danh sách bản phát hành"><table>
+  <thead><tr><th>Phiên bản</th><th>Trạng thái</th><th>File ZIP</th><th>Người gửi</th><th>Ngày gửi</th></tr></thead>
+  <tbody>{% for release in releases %}<tr>
+    <td><a href="{% url 'frontend:ota-detail' release.pk %}">{{ release.version }}</a></td>
+    <td>{{ release.get_status_display }}</td>
+    <td>{% if release.artifact_available %}{{ release.size_bytes|filesizeformat }}{% elif release.artifact %}File không còn trên server{% else %}Đã xóa file{% endif %}</td>
+    <td>{{ release.uploaded_by.username }}</td><td>{{ release.created_at|date:'d/m/Y H:i' }}</td>
+  </tr>{% empty %}<tr><td colspan="5">Chưa có bản phát hành.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% if releases.has_other_pages %}<nav class="form-actions" aria-label="Phân trang">{% if releases.has_previous %}<a class="button subtle" href="?page={{ releases.previous_page_number }}">Trước</a>{% endif %}<span>Trang {{ releases.number }} / {{ releases.paginator.num_pages }}</span>{% if releases.has_next %}<a class="button subtle" href="?page={{ releases.next_page_number }}">Sau</a>{% endif %}</nav>{% endif %}
+{% endblock %}

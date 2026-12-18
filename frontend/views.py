@@ -42,6 +42,14 @@ def admin_required(view):
 
 ADMIN_MENU = [('dashboard', 'Tổng quan'), ('drivers', 'Tài xế'), ('vehicles', 'Phương tiện'), ('assignments', 'Phân công'), ('shifts', 'Lịch lái'), ('sessions', 'Phiên lái'), ('violations', 'Vi phạm'), ('devices', 'Thiết bị'), ('catalogs', 'Loại xe'), ('violation-types', 'Loại vi phạm'), ('appeals', 'Kháng cáo'), ('password-change', 'Đổi mật khẩu')]
 DRIVER_MENU = [('dashboard', 'Tổng quan'), ('profile', 'Hồ sơ cá nhân'), ('license', 'Giấy phép lái xe'), ('vehicles', 'Xe được giao'), ('shifts', 'Lịch lái'), ('sessions', 'Phiên lái của tôi'), ('violations', 'Vi phạm của tôi'), ('appeals', 'Kháng cáo'), ('password-change', 'Đổi mật khẩu')]
+ADMIN_MENU.insert(-1, ('ota', 'Phiên bản phần mềm'))
+TECHNICIAN_MENU = [('ota', 'Phiên bản phần mềm'), ('password-change', 'Đổi mật khẩu')]
+
+
+def navigation_for(user):
+    if is_admin(user):
+        return ADMIN_MENU
+    return TECHNICIAN_MENU if getattr(user, 'role', '') == 'TECHNICIAN' else DRIVER_MENU
 
 
 def page(request, template, **context):
@@ -54,7 +62,10 @@ def page(request, template, **context):
               'appeal-submit': 'violations', 'appeal-review': 'appeals', 'shift-create': 'shifts', 'shift-edit': 'shifts', 'shift-detail': 'shifts', 'shift-action': 'shifts', 'shift-report': 'shifts', 'device-key': 'devices'}.get(current, current)
     if current in ('create', 'edit'):
         active = request.resolver_match.kwargs.get('key', current)
-    context.update(is_admin=admin, navigation=ADMIN_MENU if admin else DRIVER_MENU, active_page=active)
+    if current.startswith('ota'):
+        active = 'ota'
+    context.update(is_admin=admin, is_technician=getattr(request.user, 'role', '') == 'TECHNICIAN',
+                   navigation=navigation_for(request.user), active_page=active)
     return render(request, template, context)
 
 
@@ -62,6 +73,11 @@ class SignIn(LoginView):
     template_name = 'auth.html'
     redirect_authenticated_user = True
     extra_context = {'title': 'Đăng nhập'}
+
+    def get_success_url(self):
+        if self.request.user.role == 'TECHNICIAN' and not is_admin(self.request.user):
+            return reverse('frontend:ota')
+        return super().get_success_url()
 
 
 class SignOut(LogoutView):
@@ -77,7 +93,8 @@ class ChangePassword(PasswordChangeView):
         context = super().get_context_data(**kwargs)
         admin = is_admin(self.request.user)
         context.update(title='Đổi mật khẩu', is_admin=admin,
-                       navigation=ADMIN_MENU if admin else DRIVER_MENU)
+                       is_technician=self.request.user.role == 'TECHNICIAN',
+                       navigation=navigation_for(self.request.user))
         return context
 
     def form_valid(self, form):

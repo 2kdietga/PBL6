@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-heading"><div><h1>Phiên bản {{ release.version }}</h1><p>{{ release.get_status_display }} · {{ release.size_bytes|filesizeformat }} · {{ release.uploaded_by.username }} · {{ release.created_at|date:'d/m/Y H:i' }}</p></div><a class="button subtle" href="{% url 'frontend:ota' %}">Danh sách phiên bản</a></div>
+<section class="card"><div class="card-header"><h2>Nội dung bản phát hành</h2></div><div class="card-body">
+  {{ release.notes|linebreaks }}
+  <p>SHA-256: <code style="overflow-wrap:anywhere">{{ release.sha256 }}</code></p>
+  {% if release.artifact_available %}<a class="button subtle" href="{% url 'frontend:ota-download' release.pk %}">Tải gói ZIP</a>{% elif release.artifact %}<p class="notice error" role="alert">File ZIP không còn trên server. Cần gửi một bản phát hành mới.</p>{% else %}<p>File ZIP đã được xóa; lịch sử được giữ lại.</p>{% endif %}
+  {% if release.reviewed_at %}<p>{{ release.get_status_display }} bởi {{ release.reviewed_by.username }} lúc {{ release.reviewed_at|date:'d/m/Y H:i' }}</p>{{ release.review_note|linebreaks }}{% endif %}
+</div></section>
+{% if is_admin %}
+{% if release.status == 'pending' %}<section class="card"><div class="card-header"><h2>Duyệt bản phát hành</h2></div><div class="card-body"><form method="post" action="{% url 'frontend:ota-review' release.pk %}">{% csrf_token %}<div class="field"><label for="review-note">Nhận xét</label><textarea id="review-note" name="note" maxlength="4000"></textarea></div><div class="form-actions"><button class="button primary" name="action" value="approve">Duyệt bản phát hành</button><button class="button danger" name="action" value="reject">Từ chối</button></div></form></div></section>{% endif %}
+{% if release.status == 'approved' and release.artifact_available %}<section class="card"><div class="card-header"><h2>Triển khai đến Raspberry Pi</h2></div><div class="card-body"><p>Chọn thiết bị để gửi yêu cầu cập nhật. Có thể chọn một bản cũ còn file để cài lại.</p><form method="post" action="{% url 'frontend:ota-deploy' release.pk %}">{% csrf_token %}{% include 'includes/fields.html' with form=deploy_form %}<div class="form-actions"><button class="button primary" type="submit" data-confirm="Triển khai phiên bản này đến thiết bị đã chọn?">Triển khai</button></div></form></div></section>{% endif %}
+{% endif %}
+<section class="card"><div class="card-header"><h2>Lịch sử triển khai</h2><small>Tải lại trang để xem kết quả mới nhất</small></div><div class="table-scroll" tabindex="0" role="region" aria-label="Lịch sử triển khai"><table>
+<thead><tr><th>Thiết bị</th><th>Trạng thái</th><th>Bản Pi báo đang chạy</th><th>Lỗi</th><th>Cập nhật lúc</th></tr></thead>
+<tbody>{% for update in updates %}<tr><td>{{ update.device.device_code }}</td><td>{{ update.get_status_display }}{% if update.last_notified_at %}<br><small>MQTT đã thông báo {{ update.last_notified_at|date:'d/m/Y H:i' }}</small>{% endif %}</td><td>{{ update.running_version|default:'Chưa báo cáo' }}</td><td>{{ update.error|default:'—' }}</td><td>{{ update.updated_at|date:'d/m/Y H:i' }}</td></tr>{% empty %}<tr><td colspan="5">Chưa có yêu cầu triển khai.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}
