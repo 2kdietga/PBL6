@@ -1,3 +1,5 @@
+import uuid
+
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
@@ -5,6 +7,9 @@ from vehicles.models import DriverVehicleAssignment
 
 
 class DrivingSession(models.Model):
+    trip = models.ForeignKey('DrivingTrip', null=True, blank=True, on_delete=models.PROTECT,
+                             related_name='sessions', editable=False)
+    end_reason = models.CharField(max_length=24, blank=True, editable=False)
     shift = models.ForeignKey('DrivingShift', null=True, blank=True, on_delete=models.PROTECT,
                               related_name='sessions', editable=False)
     # Historical rows remain unowned; do not guess their device from today's vehicle.
@@ -54,6 +59,11 @@ class DrivingSession(models.Model):
             raise ValidationError('Xe của phiên lái phải khớp với phân công.')
         if not self.pk and self.source_device_id and self.source_device.vehicle_id != self.vehicle_id:
             raise ValidationError('Thiết bị phải thuộc xe của phiên lái.')
+        if self.trip_id and (self.shift_id != self.trip.shift_id or self.vehicle_id != self.trip.vehicle_id
+                             or self.source_device_id != self.trip.source_device_id):
+            raise ValidationError('Phiên phải thuộc đúng chuyến, ca, xe và thiết bị nguồn.')
+        if not self.pk and self.trip_id and self.trip.status != 'ACTIVE':
+            raise ValidationError('Không mở phiên trong chuyến đã hoàn tất.')
 
     def save(self, *args, **kwargs):
         with transaction.atomic():
@@ -67,9 +77,11 @@ class DrivingSession(models.Model):
                     raise ValidationError('Không được đổi thiết bị nguồn của phiên lái.')
                 if old.shift_id != self.shift_id:
                     raise ValidationError('Không được đổi ca của phiên lái đã tạo.')
+                if old.trip_id != self.trip_id:
+                    raise ValidationError('Không được đổi chuyến của phiên lái đã tạo.')
                 if old.status == self.Status.ENDED and any(
                     getattr(old, field) != getattr(self, field)
-                    for field in ('started_at', 'ended_at', 'status')
+                    for field in ('started_at', 'ended_at', 'status', 'end_reason')
                 ):
                     raise ValidationError('Không được thay đổi phiên lái đã kết thúc.')
             self.full_clean()
@@ -98,7 +110,8 @@ class DrivingShift(models.Model):
     second_explanation = models.TextField(blank=True)
     second_explained_at = models.DateTimeField(null=True, blank=True)
     start_at = models.DateTimeField()
-    end_at = models.DateTimeField()
+    # Keep the existing column/API form name; this is an estimate, never an auto-close time.
+    end_at = models.DateTimeField(verbose_name='Dự kiến kết thúc')
     early_minutes = models.PositiveSmallIntegerField(default=15)
     grace_minutes = models.PositiveSmallIntegerField(default=5)
     note = models.TextField(blank=True)
@@ -123,7 +136,7 @@ class DrivingShift(models.Model):
         if not self.start_at or not self.end_at or not self.assignment_id:
             return
         if self.end_at <= self.start_at:
-            raise ValidationError('Giờ kết thúc phải sau giờ bắt đầu.')
+            raise ValidationError('Giờ dự kiến kết thúc phải sau giờ bắt đầu.')
         if self.early_minutes > 120 or self.grace_minutes > 60:
             raise ValidationError('Cho phép sớm tối đa 120 phút, trễ tối đa 60 phút.')
         if self.cancelled:
@@ -151,6 +164,57 @@ class DrivingShift(models.Model):
 
     def __str__(self):
         return f'Ca #{self.pk} · {self.assignment}'
+
+    @property
+    def expected_end_at(self):
+        return self.end_at
+
+
+class DrivingTrip(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = 'ACTIVE', 'Đang diễn ra'
+        COMPLETED = 'COMPLETED', 'Đã hoàn tất'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    shift = models.OneToOneField(DrivingShift, on_delete=models.PROTECT, related_name='trip')
+    vehicle = models.ForeignKey('vehicles.Vehicle', on_delete=models.PROTECT, related_name='driving_trips')
+    source_device = models.ForeignKey('vehicles.Device', null=True, blank=True, on_delete=models.PROTECT,
+                                      related_name='driving_trips')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    started_at = models.DateTimeField()
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completion_reason = models.CharField(max_length=200, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['vehicle'], condition=models.Q(status='ACTIVE'), name='one_active_trip_per_vehicle'),
+            models.CheckConstraint(condition=(models.Q(status='ACTIVE', completed_at__isnull=True)
+                | models.Q(status='COMPLETED', completed_at__isnull=False, completed_at__gte=models.F('started_at'))),
+                name='trip_consistent_times_status'),
+        ]
+
+    def clean(self):
+        if self.shift_id and self.vehicle_id != self.shift.assignment.vehicle_id:
+            raise ValidationError('Xe của chuyến phải khớp với ca lái.')
+
+    def __str__(self):
+        return f'Chuyến {self.pk} · Ca #{self.shift_id}'
+
+
+class TripEvent(models.Model):
+    trip = models.ForeignKey(DrivingTrip, on_delete=models.PROTECT, related_name='events')
+    session = models.ForeignKey(DrivingSession, on_delete=models.PROTECT, related_name='trip_events')
+    source_device = models.ForeignKey('vehicles.Device', on_delete=models.PROTECT)
+    event_id = models.UUIDField(null=True, blank=True)
+    event = models.CharField(max_length=24)
+    reason = models.CharField(max_length=200, blank=True)
+    response = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        constraints = [models.UniqueConstraint(fields=['source_device', 'event_id'], name='device_trip_event_unique')]
 
 
 class ShiftAudit(models.Model):

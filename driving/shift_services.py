@@ -20,6 +20,9 @@ def attendance(shift, now=None):
     first = min((s.started_at for s in sessions), default=None)
     last = max((s.ended_at for s in sessions if s.ended_at), default=None)
     active = any(s.status == 'STARTED' for s in sessions)
+    trip = getattr(shift, 'trip', None)
+    trip_active = bool(trip and trip.status == 'ACTIVE')
+    completed = bool(trip and trip.status == 'COMPLETED')
     late = max(0, math.ceil((first - shift.start_at).total_seconds() / 60)) if first else 0
     punctuality = 'LATE' if first and first > shift.start_at + timedelta(minutes=shift.grace_minutes) else 'ON_TIME'
     if shift.cancelled:
@@ -36,17 +39,25 @@ def attendance(shift, now=None):
         label = 'Nghi vắng · chờ xác nhận'
     if shift.cancelled:
         activity = label
+    elif completed:
+        activity = 'Đã hoàn tất chuyến'
+    elif trip_active:
+        activity = 'Đang lái' if active else 'Chờ tài xế tiếp theo · chuyến vẫn mở'
+        if now >= shift.end_at:
+            activity += ' · quá giờ dự kiến'
     elif active:
-        activity = 'Quá giờ · phiên chưa kết thúc' if now >= shift.end_at else 'Đang lái'
+        activity = 'Đang lái · chưa có dữ liệu chuyến'
     elif now < shift.end_at:
         activity = 'Chưa đến giờ' if now < shift.start_at and not first else 'Đang nghỉ / chưa mở phiên'
-    elif last and last < shift.end_at:
-        activity = f'Kết thúc sớm {math.ceil((shift.end_at-last).total_seconds()/60)} phút · cần xem xét'
+    elif last:
+        activity = 'Phiên cũ đã đóng · chưa có xác nhận kết thúc chuyến'
     else:
-        activity = 'Đã kết thúc' if last else 'Chưa có dữ liệu phiên'
+        activity = 'Chưa có dữ liệu phiên'
     return dict(label=label, activity=activity, first=first, last=last, late_minutes=late,
                 punctuality=punctuality if first else 'ABSENT', count=len(sessions), active=active,
-                can_review=not shift.cancelled and not shift.decision and now >= shift.end_at and not active)
+                trip=trip, trip_active=trip_active, completed=completed,
+                can_review=not shift.cancelled and not shift.decision and not active and not trip_active
+                           and (completed or now >= shift.end_at))
 
 
 def snapshot(shift):
@@ -145,6 +156,8 @@ def correct_shift(pk, form, user):
         raise ValidationError('Ca đã được xử lý, không thể điều chỉnh.')
     if old.sessions.filter(Q(status='STARTED') | Q(ended_at__isnull=True)).exists():
         raise ValidationError('Cần kết thúc tất cả phiên lái trước khi điều chỉnh lịch.')
+    if getattr(old, 'trip', None) and old.trip.status == 'ACTIVE':
+        raise ValidationError('Chuyến vẫn đang mở. Cần tài xế xác nhận kết thúc chuyến trước khi điều chỉnh lịch.')
     reason = (form.cleaned_data.get('reason') or '').strip()
     if not reason or len(reason) > 2000:
         raise ValidationError('Cần nhập lý do nhầm phân công từ 1 đến 2000 ký tự.')
@@ -206,7 +219,7 @@ def shift_action(pk, data, user):
         elif action == 'review':
             actual = attendance(shift)
             if not actual['can_review']:
-                raise ValidationError('Chỉ chốt đánh giá khi ca đã hết giờ, không còn phiên mở và chưa xử lý.')
+                raise ValidationError('Chỉ chốt đánh giá sau khi hoàn tất chuyến; ca chưa chạy chỉ đánh giá sau giờ dự kiến kết thúc.')
             decision = data.get('decision')
             if decision not in (actual['punctuality'], 'EXCUSED'):
                 raise ValidationError('Kết luận phải khớp dữ liệu giờ bắt đầu hoặc chọn miễn đánh giá có lý do.')
@@ -221,10 +234,13 @@ def shift_action(pk, data, user):
 
 
 def select_shift(assignment, now):
-    rows = list(DrivingShift.objects.select_for_update().filter(Q(assignment=assignment) | Q(second_assignment=assignment), cancelled=False,
-                decision='', end_at__gt=now, start_at__lte=now + timedelta(minutes=120)).order_by('start_at', 'pk'))
-    current = [s for s in rows if s.start_at <= now]
-    candidates = current or [s for s in rows if now >= s.start_at - timedelta(minutes=s.early_minutes)]
+    rows = list(DrivingShift.objects.select_for_update(of=('self',)).filter(Q(assignment=assignment) | Q(second_assignment=assignment), cancelled=False,
+                decision='', start_at__lte=now + timedelta(minutes=120)).exclude(trip__status='COMPLETED').order_by('-start_at', '-pk'))
+    current = [s for s in rows if s.start_at <= now < s.end_at]
+    upcoming = [s for s in rows if s.start_at > now >= s.start_at - timedelta(minutes=s.early_minutes)]
+    overdue = [s for s in rows if s.end_at <= now]
+    # Estimates guide first-start selection; an overdue latest shift is still usable.
+    candidates = current or upcoming or overdue[:1]
     if not candidates:
         raise DeviceAPIError('NO_SCHEDULED_SHIFT', 'Ngoài ca lái được giao. Vui lòng kiểm tra lịch hoặc liên hệ quản trị viên.', 403, 'CONTACT_ADMIN')
     if len(candidates) > 1:
@@ -243,12 +259,20 @@ def monthly_summaries(driver_ids, month):
               for pk in driver_ids}
     rows = DrivingShift.objects.filter(Q(assignment__driver_id__in=driver_ids) | Q(second_assignment__driver_id__in=driver_ids), cancelled=False,
         start_at__gte=start, start_at__lt=next_month).order_by().values(
-            'pk', 'assignment__driver_id', 'second_assignment__driver_id', 'start_at', 'end_at', 'decision').annotate(
+            'pk', 'assignment__driver_id', 'second_assignment__driver_id', 'start_at', 'end_at', 'decision', 'trip__status').annotate(
                 first_start=Min('sessions__started_at'), session_count=Count('sessions'),
                 first_count=Count('sessions', filter=Q(sessions__assignment_id=F('assignment_id'))),
                 second_count=Count('sessions', filter=Q(sessions__assignment_id=F('second_assignment_id'))))
     now = timezone.now()
     for shift in rows:
+        if shift['trip__status'] == 'ACTIVE':
+            # Still running, even after the estimate: do not classify as a finished shift.
+            for driver_id in (shift['assignment__driver_id'], shift['second_assignment__driver_id']):
+                if driver_id in result:
+                    result[driver_id]['total'] += 1
+                    if shift['second_assignment__driver_id']:
+                        result[driver_id]['shared'] += 1
+            continue
         if shift['second_assignment__driver_id']:
             for driver_id, count_key in ((shift['assignment__driver_id'], 'first_count'),
                                          (shift['second_assignment__driver_id'], 'second_count')):
@@ -257,13 +281,13 @@ def monthly_summaries(driver_ids, month):
                 counts = result[driver_id]
                 counts['total'] += 1
                 counts['shared'] += 1
-                if shift['end_at'] <= now:
+                if shift['trip__status'] == 'COMPLETED' or shift['end_at'] <= now:
                     counts['due'] += 1
                     counts['performed'] += bool(shift[count_key])
             continue
         counts = result[shift['assignment__driver_id']]
         counts['total'] += 1
-        if shift['end_at'] > now:
+        if shift['trip__status'] != 'COMPLETED' and shift['end_at'] > now:
             continue
         counts['due'] += 1
         if shift['session_count']:

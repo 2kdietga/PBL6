@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django import forms
 
-from .models import DrivingSession, DrivingShift, ShiftAudit
+from .models import DrivingSession, DrivingShift, ShiftAudit, DrivingTrip, TripEvent
 
 
 class DrivingSessionForm(forms.ModelForm):
@@ -24,7 +24,7 @@ class DrivingSessionAdmin(admin.ModelAdmin):
     list_filter = ('status',)
     search_fields = ('assignment__driver__full_name', 'vehicle__license_plate', 'source_device__device_code')
     autocomplete_fields = ('assignment',)
-    readonly_fields = ('vehicle', 'source_device', 'shift', 'created_at', 'updated_at')
+    readonly_fields = ('vehicle', 'source_device', 'shift', 'trip', 'end_reason', 'created_at', 'updated_at')
     list_select_related = ('assignment__driver', 'assignment__vehicle', 'vehicle', 'source_device')
 
     def get_readonly_fields(self, request, obj=None):
@@ -55,3 +55,15 @@ class DrivingShiftAdmin(admin.ModelAdmin):
 class ShiftAuditAdmin(DrivingShiftAdmin):
     list_display = ('id', 'shift', 'actor_name', 'action', 'created_at')
     list_filter = ('action',)
+
+
+@admin.register(DrivingTrip)
+class DrivingTripAdmin(DrivingShiftAdmin):
+    list_display = ('id', 'shift', 'vehicle', 'status', 'started_at', 'completed_at')
+    list_filter = ('status',)
+
+
+@admin.register(TripEvent)
+class TripEventAdmin(DrivingShiftAdmin):
+    list_display = ('id', 'trip', 'session', 'event', 'reason', 'created_at')
+    list_filter = ('event',)

@@ -76,9 +76,10 @@ class SessionAPITests(TestCase):
         self.extract.return_value = driver.face_profile.embedding
         DrivingShift.objects.filter(pk=self.shift.pk).update(second_assignment=None)
         self.assertEqual(self.start().json()['code'], 'NO_SCHEDULED_SHIFT')
-        DrivingShift.objects.filter(pk=self.shift.pk).update(second_assignment=assignment, end_at=timezone.now())
+        DrivingShift.objects.filter(pk=self.shift.pk).update(second_assignment=assignment,
+            start_at=timezone.now()+timedelta(hours=1), end_at=timezone.now()+timedelta(hours=2))
         self.assertEqual(self.start().json()['code'], 'NO_SCHEDULED_SHIFT')
-        DrivingShift.objects.filter(pk=self.shift.pk).update(end_at=timezone.now()+timedelta(hours=2))
+        DrivingShift.objects.filter(pk=self.shift.pk).update(start_at=self.shift.start_at, end_at=timezone.now()+timedelta(hours=2))
         DriverVehicleAssignment.objects.filter(pk=assignment.pk).update(end_at=timezone.now())
         self.assertEqual(self.start().json()['code'], 'NO_ACTIVE_ASSIGNMENT')
         self.assertFalse(DrivingSession.objects.exists())
@@ -331,6 +332,13 @@ class SessionAPITests(TestCase):
         with self.assertRaises(ValidationError):
             self.device.save()
         self.end(pk)
+        with self.assertRaises(ValidationError):
+            self.device.save()  # Closing a session does not complete its trip.
+        session = DrivingSession.objects.get(pk=pk)
+        completed = self.client.post(reverse('device-api:trip-event'), {
+            'event': 'TRIP_COMPLETED', 'trip_id': str(session.trip_id), 'session_id': pk,
+            'reason': 'end_button_confirmed'}, content_type='application/json', **self.headers)
+        self.assertEqual(completed.status_code, 200)
         self.device.save()
         # Origin remains stable after moving the hardware to another vehicle.
         self.assertEqual(self.end(pk).status_code, 200)

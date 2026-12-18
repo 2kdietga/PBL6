@@ -1,5 +1,9 @@
 # Quản lý phiên lái và vi phạm theo ca
 
+> Ca hiện có chuyến thực tế (`trip_id`) nối các lượt lái. Giờ cuối trên lịch là
+> dự kiến; chỉ xác nhận `TRIP_COMPLETED` trên Pi mới hoàn tất chuyến/ca.
+> Xem [luồng chuyến và đổi tài xế](trip_api.md).
+
 Giao diện admin dùng liên kết sẵn có `Violation.session → DrivingSession.shift`.
 Không sửa dữ liệu hoặc tự ghép phiên vào ca theo ngày/giờ. Không cần migration.
 

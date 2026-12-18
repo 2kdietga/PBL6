@@ -20,7 +20,7 @@ from .shift_services import attendance, monthly_summaries, save_shift, shift_act
 
 def visible(user):
     rows = DrivingShift.objects.select_related('assignment__driver', 'assignment__vehicle',
-        'second_assignment__driver', 'replacement__assignment__driver', 'replacement__second_assignment__driver').prefetch_related(
+        'second_assignment__driver', 'trip', 'replacement__assignment__driver', 'replacement__second_assignment__driver').prefetch_related(
             Prefetch('sessions', queryset=DrivingSession.objects.select_related('assignment__driver').order_by('started_at', 'pk')))
     return rows if is_admin(user) else rows.filter(Q(assignment__driver__user=user) | Q(second_assignment__driver__user=user))
 
@@ -37,12 +37,14 @@ def calendar(request):
         monday = timezone.localdate() - timedelta(days=timezone.localdate().weekday())
     start = timezone.make_aware(datetime.combine(monday, time.min))
     end = start + timedelta(days=7)
-    rows = visible(request.user).filter(start_at__lt=end, end_at__gt=start)
+    scope = visible(request.user)
     driver_id, vehicle_id = request.GET.get('driver', ''), request.GET.get('vehicle', '')
     if is_admin(request.user) and driver_id.isascii() and driver_id.isdecimal() and len(driver_id) <= 18:
-        rows = rows.filter(Q(assignment__driver_id=driver_id) | Q(second_assignment__driver_id=driver_id))
+        scope = scope.filter(Q(assignment__driver_id=driver_id) | Q(second_assignment__driver_id=driver_id))
     if vehicle_id.isascii() and vehicle_id.isdecimal() and len(vehicle_id) <= 18:
-        rows = rows.filter(assignment__vehicle_id=vehicle_id)
+        scope = scope.filter(assignment__vehicle_id=vehicle_id)
+    rows = scope.filter(start_at__lt=end, end_at__gt=start)
+    ongoing = [{'shift': shift, 'attendance': attendance(shift)} for shift in scope.filter(trip__status='ACTIVE').order_by('start_at')[:20]]
     shifts = [(shift, attendance(shift)) for shift in rows]
     days = []
     for offset in range(7):
@@ -51,6 +53,7 @@ def calendar(request):
                      'items': [{'shift': s, 'attendance': a} for s, a in shifts
                                if timezone.localtime(s.start_at).date() <= current <= timezone.localtime(s.end_at-timedelta(microseconds=1)).date()]})
     return page(request, 'shift_calendar.html', title='Lịch lái', days=days, week=monday,
+        ongoing=ongoing,
         previous=monday-timedelta(days=7), next_week=monday+timedelta(days=7),
         drivers=DriverProfile.objects.order_by('full_name') if is_admin(request.user) else [],
         vehicles=Vehicle.objects.filter(driver_assignments__driver__user=request.user).distinct() if not is_admin(request.user) else Vehicle.objects.order_by('license_plate'),
@@ -91,13 +94,15 @@ def detail(request, pk):
             management_violations_url=query_url('frontend:violations', {}, view='events', status='all', shift=pk),
             management_pending_url=query_url('frontend:violations', {}, view='events', status='PENDING', shift=pk))
     second_driver = bool(shift.second_assignment_id and shift.second_assignment.driver.user_id == request.user.pk)
+    trip = actual['trip']
     return page(request, 'shift_detail.html', title=f'Ca lái #{shift.pk}', shift=shift, actual=actual,
                 version=revision(shift), audits=shift.audits.all() if is_admin(request.user) else [],
                 my_acknowledged_at=shift.second_acknowledged_at if second_driver else shift.acknowledged_at,
                 my_explanation=shift.second_explanation if second_driver else shift.explanation,
-                can_correct=not shift.cancelled and not shift.decision and not actual['active'],
+                can_correct=not shift.cancelled and not shift.decision and not actual['active'] and not actual['trip_active'],
                 can_edit=not shift.cancelled and not shift.decision and shift.start_at > timezone.now() and not actual['count'],
                 can_delete=not actual['count'],
+                trip_events=trip.events.select_related('session__assignment__driver')[:20] if trip and is_admin(request.user) else [],
                 decisions=DrivingShift.Decision.choices, **management_context)
 
 

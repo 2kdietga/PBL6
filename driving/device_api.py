@@ -302,7 +302,8 @@ def context(request):
     device = request.device
 
     from .session_services import session_data
-    from .models import DrivingSession
+    from .models import DrivingSession, DrivingTrip
+    from .trip_services import trip_data
 
     # Context must remain usable to recover/end a session even when matching is unconfigured.
     try:
@@ -311,6 +312,7 @@ def context(request):
         threshold, margin = None, None
     active = DrivingSession.objects.select_related('assignment__driver').filter(
         source_device=device, status='STARTED').first()
+    active_trip = DrivingTrip.objects.select_related('shift').filter(source_device=device, vehicle_id=device.vehicle_id, status='ACTIVE').first()
 
     return reply(
         request,
@@ -319,6 +321,7 @@ def context(request):
         data={
             'device_code': device.device_code,
             'active_session': session_data(active) if active else None,
+            'active_trip': trip_data(active_trip) if active_trip else None,
             'device_status': device.status,
             'vehicle_status': device.vehicle.status,
 

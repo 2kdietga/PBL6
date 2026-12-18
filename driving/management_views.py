@@ -37,7 +37,7 @@ def sessions(request):
         if session:
             context.update(scope_label=f'Phiên #{session.pk}', scope_url=reverse('frontend:session-detail', args=[session.pk]))
     if individual:
-        rows = rows.select_related('assignment__driver', 'vehicle', 'shift').annotate(
+        rows = rows.select_related('assignment__driver', 'vehicle', 'shift', 'trip').annotate(
             pending_count=Count('violations', filter=Q(violations__status='PENDING'), distinct=True),
             approved_count=Count('violations', filter=Q(violations__status='APPROVED'), distinct=True),
         ).order_by('-started_at', '-pk')
@@ -49,7 +49,8 @@ def sessions(request):
             pending=Count('violations', filter=Q(violations__status='PENDING'), distinct=True),
             approved=Count('violations', filter=Q(violations__status='APPROVED'), distinct=True),
             first_session=Min('started_at'), last_session=Max('started_at'),
-        ).order_by('-active_count', '-last_session', 'group_shift', 'group_session')
+            open_trip_count=Count('trip_id', filter=Q(trip__status='ACTIVE'), distinct=True),
+        ).order_by('-open_trip_count', '-active_count', '-last_session', 'group_shift', 'group_session')
         pagination = Paginator(groups, 20).get_page(params.get('page'))
         cards = enrich_groups(list(pagination))
         for card in cards:
@@ -62,7 +63,7 @@ def sessions(request):
 
 @admin_required
 def session_detail(request, pk):
-    session = get_object_or_404(DrivingSession.objects.select_related('assignment__driver', 'vehicle', 'shift'), pk=pk)
+    session = get_object_or_404(DrivingSession.objects.select_related('assignment__driver', 'vehicle', 'shift', 'trip'), pk=pk)
     violations = Violation.objects.filter(session=session)
     return page(request, 'operations/session_detail.html', title=f'Phiên lái #{pk}', session=session,
                 stats=violation_counts(violations), violations_url=query_url('frontend:violations', {}, view='events', status='all', session=pk),

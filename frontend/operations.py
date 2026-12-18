@@ -61,7 +61,7 @@ def group_fields(*, violations=False):
 
 def enrich_groups(groups):
     """Fetch only the current page's labels, including both scheduled drivers."""
-    shifts = DrivingShift.objects.select_related('assignment__driver', 'assignment__vehicle', 'second_assignment__driver').in_bulk([row['group_shift'] for row in groups if row['group_shift']])
+    shifts = DrivingShift.objects.select_related('assignment__driver', 'assignment__vehicle', 'second_assignment__driver', 'trip').in_bulk([row['group_shift'] for row in groups if row['group_shift']])
     sessions = DrivingSession.objects.select_related('assignment__driver', 'vehicle').in_bulk([row['group_session'] for row in groups if row['group_session']])
     for row in groups:
         shift = shifts.get(row['group_shift'])

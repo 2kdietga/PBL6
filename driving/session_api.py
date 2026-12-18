@@ -16,6 +16,8 @@ def complete_start(request, driver):
         return reply(request, exc.code, exc.message, status=exc.status,
                      action=exc.action, retry_after=exc.retry_after, data=identity)
     data = session_data(session)
+    from .trip_services import trip_data
+    data['trip'] = trip_data(session.trip)
     data.update(verified=True, session_started=True, reason_code=None)
     return reply(request, 'SESSION_STARTED', 'Đã bắt đầu phiên lái.', status=201, data=data)
 
@@ -31,4 +33,8 @@ def end(request, pk):
     if request.META.get('CONTENT_LENGTH', '') not in ('', '0'):
         raise DeviceAPIError('INVALID_FIELDS', 'Kết thúc phiên không nhận payload.')
     session = end_session(request.device, pk)
-    return reply(request, 'SESSION_ENDED', 'Đã kết thúc phiên lái.', data=session_data(session))
+    data = session_data(session)
+    if session.trip_id:
+        from .trip_services import trip_data
+        data['trip'] = trip_data(session.trip)
+    return reply(request, 'SESSION_ENDED', 'Đã kết thúc phiên lái; chuyến vẫn đang mở.', data=data)

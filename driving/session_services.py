@@ -7,7 +7,7 @@ from accounts.models import User, DriverProfile, DriverLicense, FaceProfile
 from vehicles.models import Device, Vehicle, DriverVehicleAssignment
 from vehicles.licensing import assignment_license_error
 from .device_protocol import DeviceAPIError
-from .models import DrivingSession
+from .models import DrivingSession, DrivingTrip, TripEvent
 
 
 def deny_driver(reason, message):
@@ -20,11 +20,13 @@ def session_data(session):
     return {
         'session_id': session.pk,
         'shift_id': session.shift_id,
+        'trip_id': str(session.trip_id) if session.trip_id else None,
         'status': session.status,
         'vehicle_id': session.vehicle_id,
         'driver': {'id': session.assignment.driver_id, 'full_name': session.assignment.driver.full_name},
         'started_at': session.started_at.isoformat(),
         'ended_at': session.ended_at.isoformat() if session.ended_at else None,
+        'end_reason': session.end_reason or None,
     }
 
 
@@ -71,6 +73,9 @@ def start_session(original_device, matched_driver):
     if not driver.can_approve:
         deny_driver('DRIVER_PROFILE_INCOMPLETE', 'Hồ sơ tài xế còn thiếu thông tin bắt buộc.')
     device = locked_device(original_device, require_ready=True)
+    active_trip = DrivingTrip.objects.select_for_update().select_related('shift').filter(vehicle=device.vehicle, status='ACTIVE').first()
+    if active_trip and active_trip.source_device_id != device.pk:
+        raise DeviceAPIError('TRIP_DEVICE_MISMATCH', 'Xe còn chuyến của thiết bị khác. Cần kiểm tra trước khi nhận lượt.', 409, 'CONTACT_ADMIN')
     if DrivingSession.objects.filter(vehicle=device.vehicle, status='STARTED').exists():
         raise DeviceAPIError('SESSION_ALREADY_ACTIVE', 'Xe đã có phiên lái. Hãy đọc lại context.', 409)
     error = assignment_license_error(driver, device.vehicle)
@@ -87,11 +92,17 @@ def start_session(original_device, matched_driver):
         raise DeviceAPIError('NO_ACTIVE_ASSIGNMENT', 'Tài xế chưa được phân công xe tại thời điểm này.', 403, 'CONTACT_ADMIN')
     if len(assignments) != 1:
         raise DeviceAPIError('ASSIGNMENT_AMBIGUOUS', 'Có nhiều phân công trùng thời gian. Cần admin kiểm tra.', 409, 'CONTACT_ADMIN')
+    if active_trip and assignments[0].pk not in (active_trip.shift.assignment_id, active_trip.shift.second_assignment_id):
+        raise DeviceAPIError('DRIVER_NOT_IN_TRIP', 'Tài xế không thuộc ca của chuyến đang mở. Cần kết thúc chuyến trước khi mở ca khác.', 403, 'CONTACT_ADMIN')
     if DrivingSession.objects.filter(assignment__driver=driver, status='STARTED').exists():
         raise DeviceAPIError('DRIVER_SESSION_ALREADY_ACTIVE', 'Tài xế còn phiên lái chưa kết thúc trên xe khác.', 409, 'CONTACT_ADMIN')
     from .shift_services import select_shift
-    shift = select_shift(assignments[0], now)
-    return DrivingSession.objects.create(assignment=assignments[0], shift=shift, source_device=device, started_at=now)
+    shift = active_trip.shift if active_trip else select_shift(assignments[0], now)
+    trip = active_trip or DrivingTrip.objects.create(shift=shift, vehicle=device.vehicle, source_device=device, started_at=now)
+    session = DrivingSession.objects.create(assignment=assignments[0], shift=shift, trip=trip, source_device=device, started_at=now)
+    TripEvent.objects.create(trip=trip, session=session, source_device=device, event='SESSION_STARTED', reason='face_verified',
+        response={'session': session_data(session)})
+    return session
 
 
 @transaction.atomic
@@ -106,5 +117,9 @@ def end_session(original_device, pk):
     if session.status == 'STARTED':
         session.status = 'ENDED'
         session.ended_at = max(timezone.now(), session.started_at)
-        session.save(update_fields=['status', 'ended_at', 'updated_at'])
+        session.end_reason = 'SESSION_ENDED'
+        session.save(update_fields=['status', 'ended_at', 'end_reason', 'updated_at'])
+        if session.trip_id:
+            TripEvent.objects.create(trip_id=session.trip_id, session=session, source_device=device, event='SESSION_ENDED',
+                response={'session': session_data(session)})
     return session

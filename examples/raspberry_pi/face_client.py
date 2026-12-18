@@ -104,6 +104,25 @@ class FaceClient:
         )
         return response.status_code, response.json()
 
+    def trip_event(self, event, trip_id, session_id, reason='', event_id=None):
+        """Persist and reuse event_id for retries; trip_id comes from start/context."""
+        if event not in ('DRIVER_SWITCHED', 'SESSION_ENDED', 'TRIP_COMPLETED'):
+            raise ValueError('Use start_session with a face frame to start a new session')
+        if isinstance(session_id, bool) or not isinstance(session_id, int) or session_id <= 0:
+            raise ValueError('session_id must be a positive integer')
+        payload = {'event': event, 'trip_id': str(trip_id), 'session_id': session_id, 'reason': reason}
+        if event_id is not None:
+            payload['event_id'] = str(event_id)
+        response = self.session.post(self.base_url + '/api/v1/device/events/', json=payload,
+            headers={'X-Request-ID': str(uuid4())}, timeout=(5, 10), allow_redirects=False)
+        return response.status_code, response.json()
+
+    def switch_driver(self, trip_id, session_id, event_id=None):
+        return self.trip_event('DRIVER_SWITCHED', trip_id, session_id, 'button_pressed', event_id)
+
+    def complete_trip(self, trip_id, session_id, event_id=None):
+        return self.trip_event('TRIP_COMPLETED', trip_id, session_id, 'end_button_confirmed', event_id)
+
     def _send_frame(self, endpoint, frame_bgr, captured_at):
         height, width = frame_bgr.shape[:2]
         scale = min(1.0, 1280 / width, 720 / height)

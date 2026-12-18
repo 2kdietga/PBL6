@@ -1,5 +1,8 @@
 # Hệ thống quản lý và giám sát tài xế lái xe
 
+> Chuyến thực tế nối nhiều phiên khi đổi tài xế; giờ kết thúc ca là dự kiến.
+> Xem [hợp đồng trip và nút kết thúc chuyến trên Pi](docs/trip_api.md).
+
 > OTA ứng dụng Raspberry Pi: kỹ thuật upload ZIP → admin duyệt và triển khai →
 > MQTT thông báo → Pi tải qua HTTPS. Xem [hướng dẫn OTA](docs/ota_updates.md).
 

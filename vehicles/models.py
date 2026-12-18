@@ -113,6 +113,8 @@ class Device(models.Model):
                 raise ValidationError({'device_code': 'Thiết bị đã có cấu hình MQTT: không được đổi mã để tránh nhầm topic và phiên bản.'})
             if old and old.vehicle_id != self.vehicle_id and old.vehicle.driving_sessions.filter(status='STARTED').exists():
                 raise ValidationError({'vehicle': 'Cần kết thúc phiên lái trước khi chuyển thiết bị sang xe khác.'})
+            if old and old.vehicle_id != self.vehicle_id and old.driving_trips.filter(status='ACTIVE').exists():
+                raise ValidationError({'vehicle': 'Cần xác nhận kết thúc chuyến trước khi chuyển thiết bị sang xe khác.'})
 
     def save(self, *args, **kwargs):
         with transaction.atomic():

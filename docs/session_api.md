@@ -1,5 +1,9 @@
 # Phiên lái Raspberry Pi
 
+> Đã bổ sung chuyến đi thực tế: nhiều session cùng `trip_id`, đổi người giữ
+> chuyến và chỉ hoàn tất khi tài xế xác nhận. Xem [hợp đồng trip](trip_api.md).
+> Giờ kết thúc ca trên lịch là dự kiến, không tự đóng trip/session.
+
 Đã triển khai: mở phiên, kết thúc phiên và đọc phiên hiện tại. Chưa gồm nhận vi phạm/heartbeat. Dùng `Authorization: Bearer <device-api-key>` như [API nhận diện](raspberry_pi_api.md).
 
 ## Chuẩn bị
@@ -10,7 +14,7 @@
 4. Xác nhận hệ hạng GPLX trong form GPLX. Xe tải cần khối lượng toàn bộ theo thiết kế; xe khách cần số hành khách và thông tin giường nằm. API dùng quy tắc hạng đã có trong `vehicles/licensing.py`.
 5. Đúng một phân công còn hiệu lực cho tài xế/xe. Xe và tài xế chưa có phiên STARTED.
 6. Cấu hình HF/ngưỡng cosine như API nhận diện và đồng bộ đồng hồ Pi.
-7. Admin tạo ca tại `/shifts/`. Mở phiên phải nằm trong ca hoặc khoảng cho phép sớm của ca (mặc định 15 phút), đồng thời phân công vẫn phải có hiệu lực.
+7. Admin tạo ca tại `/shifts/`. Mở phiên theo ca hoặc khoảng cho phép sớm (mặc định 15 phút), đồng thời phân công vẫn phải có hiệu lực. Vượt giờ dự kiến không tự đóng ca; xem quy tắc chọn ca và tiếp tục chuyến ở `trip_api.md`.
 
 Không tự duyệt hồ sơ cũ hay tự điền thông số xe. Thiếu dữ liệu thì API từ chối và trả thông báo cụ thể.
 
@@ -23,7 +27,7 @@ thứ nhất hay thứ hai. Bỏ trống tài xế thứ hai để giữ ca mộ
 
 Hai người có thể nhận lượt đầu tiên hoặc luân phiên nhiều lần. Để đổi người:
 
-1. Kết thúc session hiện tại bằng endpoint end và chờ phản hồi thành công.
+1. Gửi `DRIVER_SWITCHED` tới `/api/v1/device/events/` và chờ phản hồi thành công (endpoint end cũ vẫn tương thích).
 2. Gửi ảnh mới của người tiếp theo tới endpoint start.
 3. Chỉ nhận lượt khi start trả HTTP 201 / `SESSION_STARTED`.
 

@@ -40,7 +40,7 @@ class ShiftForm(forms.ModelForm):
     class Meta:
         model = DrivingShift
         fields = ('assignment', 'second_assignment', 'start_at', 'end_at', 'early_minutes', 'grace_minutes', 'note')
-        labels = dict(assignment='Phân công tài xế / xe', start_at='Bắt đầu ca', end_at='Kết thúc ca',
+        labels = dict(assignment='Phân công tài xế / xe', start_at='Bắt đầu ca', end_at='Dự kiến kết thúc',
                       early_minutes='Cho phép bắt đầu sớm (phút)', grace_minutes='Cho phép trễ (phút)', note='Ghi chú')
         widgets = {key: forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M')
                    for key in ('start_at', 'end_at')}
@@ -69,6 +69,7 @@ class ShiftForm(forms.ModelForm):
         self.fields['early_minutes'].max_value = 120
         self.fields['grace_minutes'].max_value = 60
         self.fields['note'].max_length = 2000
+        self.fields['end_at'].help_text = 'Giờ dự kiến để lên lịch. Ca chỉ hoàn tất khi tài xế xác nhận kết thúc chuyến trên thiết bị.'
         if self.instance.pk:
             self.fields['vehicle'].disabled = True
             self.fields['vehicle'].help_text = 'Xe gắn với ca này; dùng điều chỉnh lịch nếu đã chọn nhầm xe.'
