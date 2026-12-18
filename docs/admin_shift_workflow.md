@@ -28,6 +28,12 @@ Không sửa dữ liệu hoặc tự ghép phiên vào ca theo ngày/giờ. Khô
 
 ## Trang Phiên lái
 
+Ca đã kết thúc giải phóng tài xế/xe theo **giờ thực tế** (`closed_at` của admin
+hoặc `completed_at` của chuyến), không giữ chỗ đến hết giờ dự kiến. Vì vậy có
+thể lên ca tiếp theo sau khi ca cũ kết thúc sớm. Ca chưa hoàn tất vẫn kiểm tra
+trùng theo khung giờ dự kiến. Khi rút ngắn/kết thúc phân công, hệ thống cũng dùng
+giờ thực tế cho các ca đã xong và không cho cắt trước thời điểm thực tế đó.
+
 - Mặc định Theo ca, ca có phiên đang mở được ưu tiên, sau đó theo phiên mới nhất.
 - Chỉ có các ca đã ghi nhận phiên thực tế. Lịch chưa có phiên nằm ở Lịch lái.
 - Số phiên được đếm riêng, không bị nhân lên theo số vi phạm của phiên.

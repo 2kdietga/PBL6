@@ -233,7 +233,7 @@ class DriverVehicleAssignment(models.Model):
                 if old.scheduled_shifts.exists():
                     if any(getattr(old, field) != getattr(self, field) for field in ('driver_id', 'vehicle_id', 'start_at')):
                         raise ValidationError('Phân công đã có lịch ca: không được đổi tài xế, xe hoặc ngày bắt đầu.')
-                    if self.end_at and old.scheduled_shifts.filter(cancelled=False, end_at__gt=self.end_at).exists():
+                    if self.end_at and old.scheduled_shifts.ending_after(self.end_at).exists():
                         raise ValidationError('Còn ca nằm ngoài ngày kết thúc mới. Cần xử lý các ca trước khi kết thúc phân công.')
             super().save(*args, **kwargs)
 

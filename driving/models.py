@@ -2,6 +2,7 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django.db.models.functions import Coalesce
 
 from vehicles.models import DriverVehicleAssignment
 
@@ -96,7 +97,20 @@ class DrivingSession(models.Model):
         )
 
 
+class DrivingShiftQuerySet(models.QuerySet):
+    def ending_after(self, moment):
+        # Completed shifts release the driver/vehicle at the real finish time;
+        # planned shifts still reserve their estimated time window.
+        return self.filter(cancelled=False).alias(
+            effective_end_at=Coalesce('closed_at', 'trip__completed_at', 'end_at')
+        ).filter(effective_end_at__gt=moment)
+
+    def overlapping(self, start, end):
+        return self.ending_after(start).filter(start_at__lt=end)
+
+
 class DrivingShift(models.Model):
+    objects = DrivingShiftQuerySet.as_manager()
     replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name='replacement', editable=False)
     class Decision(models.TextChoices):
@@ -121,7 +135,8 @@ class DrivingShift(models.Model):
     closed_at = models.DateTimeField(null=True, blank=True, editable=False)
     closed_by = models.ForeignKey('accounts.User', null=True, blank=True, on_delete=models.SET_NULL,
                                   related_name='closed_driving_shifts', editable=False)
-    close_reason = models.TextField(blank=True, editable=False)
+    # Older deployed workers may omit this newly added column in their INSERT.
+    close_reason = models.TextField(blank=True, default='', db_default='', editable=False)
     acknowledged_at = models.DateTimeField(null=True, blank=True)
     explanation = models.TextField(blank=True)
     explained_at = models.DateTimeField(null=True, blank=True)
@@ -159,7 +174,7 @@ class DrivingShift(models.Model):
         for member in assignments:
             if self.start_at < member.start_at or (member.end_at and self.end_at > member.end_at):
                 raise ValidationError('Ca phải nằm trong thời gian phân công xe của từng tài xế.')
-        conflicts = type(self).objects.filter(cancelled=False, start_at__lt=self.end_at, end_at__gt=self.start_at).exclude(pk=self.pk)
+        conflicts = type(self).objects.overlapping(self.start_at, self.end_at).exclude(pk=self.pk)
         if self.replaces_id:
             conflicts = conflicts.exclude(pk=self.replaces_id)
         drivers = [member.driver_id for member in assignments]
