@@ -30,7 +30,6 @@ tham chiếu. Retention tự động chưa được bật.
 
 ```sh
 python manage.py migrate
-python manage.py test violations --settings=config.test_settings --noinput
 ```
 
 Kiểm tra trên Pi thật: ghi clip, upload, notification, retry sau mất mạng, khôi

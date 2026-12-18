@@ -87,15 +87,7 @@ Mã AI thực tế chưa có trong workspace. Server đã sẵn sàng theo paylo
 7. Khi nhận lại version đã áp dụng, gửi lại ACK nếu runtime thật sự còn dùng version đó. Khi reconnect gửi lại ACK của runtime; không giả định file trên đĩa chứng minh AI đang chạy.
 8. Dừng bình thường: publish offline và chờ PUBACK trước disconnect. Dùng systemd tự restart agent/runtime sau crash và reboot.
 
-## Kiểm thử
-
-```sh
-python manage.py test device_control --settings=config.test_settings
-# Tùy chọn: test broker thật với thiết bị giả lập CHECK_* riêng, DB SQLite bộ nhớ:
-python examples/mqtt_smoke_test.py
-```
-
-Unit test dùng SQLite trong bộ nhớ và MQTT client giả lập, không kết nối broker/PostgreSQL thật. Smoke test dùng broker thật và hai client giả lập; tài khoản test cần quyền publish/subscribe topic CHECK_* (không mở rộng ACL tài khoản worker production chỉ để chạy test). Test gửi desired retained trước khi client Pi kết nối, nhận ACK/PUBACK, cập nhật snapshot và heartbeat trong database bộ nhớ, rồi xóa retained test. Đây chưa phải kiểm chứng AI trên Pi thật.
+## Nghiệm thu
 
 Cần nghiệm thu thiết bị thực tế: R01/R02 phân tách topic, mất mạng khi gửi cấu hình, mất ACK, Pi reboot, worker restart/mất mạng, AI dừng nhưng MQTT còn kết nối, ACL từ chối cross-device.
 

@@ -82,9 +82,6 @@ Admin là tài khoản có `role=ADMIN` hoặc superuser. Có thể dùng tài k
 | Chi tiết và duyệt tài xế/GPLX | `templates/driver_detail.html` |
 | CSS | `static/app.css`, `static/css/` |
 | Menu mobile và xác nhận thao tác | `static/server.js` |
-| Kiểm thử nghiệp vụ | `frontend/tests.py` |
-
-Các module `static/js/`, `static/app.js` và bộ kiểm thử Node cũ là mã prototype còn giữ lại để tham khảo; các trang động không nạp hay sử dụng chúng. `templates/index.html` và các include header/dialog cũ cũng không thuộc luồng trang động hiện tại.
 
 Đường dẫn trong template dùng `{% url 'frontend:vehicles' %}`. Trong Python dùng `reverse('frontend:vehicles')`. Thêm/sửa dùng route `frontend:create` và `frontend:edit`, nhận khóa tương ứng (`vehicles`, `catalogs`, `assignments`, `devices`).
 
@@ -92,10 +89,9 @@ Các module `static/js/`, `static/app.js` và bộ kiểm thử Node cũ là mã
 
 ```text
 python manage.py check
-python manage.py test frontend.tests frontend.test_uploads frontend.test_consistency frontend.test_passwords config.test_frontend violations driving --settings=config.test_settings
 ```
 
-Bộ test dùng SQLite trong bộ nhớ, không thay đổi database PostgreSQL hiện tại. Chạy `python manage.py migrate` để áp dụng schema hiện tại. Migration phiên lái lấy vehicle từ phân công; nếu dữ liệu cũ có nhiều phiên STARTED cho cùng xe hoặc sai thời gian/trạng thái, migration dừng để kiểm tra thay vì tự sửa lịch sử.
+Chạy `python manage.py migrate` để áp dụng schema hiện tại. Migration phiên lái lấy vehicle từ phân công; nếu dữ liệu cũ có nhiều phiên STARTED cho cùng xe hoặc sai thời gian/trạng thái, migration dừng để kiểm tra thay vì tự sửa lịch sử.
 
 ## Bảo vệ dữ liệu khi cập nhật
 
@@ -125,5 +121,3 @@ Endpoint đọc từ `FACE_EMBEDDING_URL` trong môi trường; cần cấu hìn
 Thay avatar sẽ tạo lại vector và đưa FaceProfile về PENDING. Không chọn ảnh mới thì giữ ảnh/vector cũ. Admin xem ảnh và vector, duyệt/từ chối tại chi tiết tài xế. GPLX lần đầu cần đủ hai mặt; lần sau có thể chỉ thay một mặt. Database lưu cả HTTPS URL và public ID của Cloudinary.
 
 Lỗi upload/embedding hiển thị ngay trong biểu mẫu và không ghi đè dữ liệu cũ. Ảnh mới upload dở được dọn khi lưu thất bại; ảnh cũ chỉ xóa sau khi transaction thành công. Nếu Cloudinary không thể xóa, server ghi log public ID để xử lý lại. Khi có lỗi, trình duyệt yêu cầu chọn lại file ảnh.
-
-Các test tích hợp dùng mock Cloudinary và API embedding, kiểm tra hợp đồng request, lưu vector, giới hạn ảnh, rollback và dọn ảnh lỗi; không gửi ảnh cá nhân tới dịch vụ thật trong quá trình chạy test.

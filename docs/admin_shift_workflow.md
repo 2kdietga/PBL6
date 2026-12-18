@@ -61,12 +61,6 @@ giờ thực tế cho các ca đã xong và không cho cắt trước thời đi
 - Quyền tài xế và giao diện danh sách của tài xế giữ như hiện tại. Trang chi
   tiết phiên mới chỉ dành cho admin; kỹ thuật không được vào phân hệ này.
 
-## Kiểm chứng
+## Nghiệm thu
 
-```sh
-python manage.py test driving violations frontend firmware_ota --settings=config.test_settings
-```
-
-Kiểm thử gồm ca hai tài xế, phiên chưa gắn ca trùng giờ với lịch, đếm không trùng,
-lọc ngày và tài xế thực tế, phân trang theo nhóm/sự kiện, giữ bộ lọc khi duyệt,
-từ chối URL quay lại bên ngoài, phân quyền và số truy vấn không tăng theo số nhóm.
+Kiểm tra ca hai tài xế, phiên chưa gắn ca, phân trang, lọc theo tài xế thực tế và phân quyền. Xác nhận bộ lọc được giữ khi quay lại danh sách vi phạm và mỗi phiên chỉ được đếm một lần.

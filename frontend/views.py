@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models.deletion import ProtectedError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.http import JsonResponse
 from django.urls import reverse, reverse_lazy
@@ -130,7 +130,15 @@ def scoped(request, model):
 @login_required
 def dashboard(request):
     vehicles, sessions = scoped(request, Vehicle), scoped(request, DrivingSession)
-    stats = [('Phương tiện', vehicles.count()), ('Phiên đang lái', sessions.filter(status='STARTED').count()), ('Phiên đã kết thúc', sessions.filter(status='ENDED').count())]
+    session_counts = sessions.aggregate(
+        started=Count('pk', filter=Q(status=DrivingSession.Status.STARTED)),
+        ended=Count('pk', filter=Q(status=DrivingSession.Status.ENDED)),
+    )
+    stats = [
+        ('Phương tiện', vehicles.count()),
+        ('Phiên đang lái', session_counts['started']),
+        ('Phiên đã kết thúc', session_counts['ended']),
+    ]
     pending_profiles = pending_violations = 0
     if is_admin(request.user):
         pending_profiles = DriverProfile.objects.filter(approval_status='PENDING').count()
@@ -160,8 +168,6 @@ def cells(key, obj):
     if key == 'violation-types': return [obj.code, obj.name, obj.description]
     if key == 'vehicles': return [obj.license_plate, obj.vehicle_type.name, obj.brand, obj.required_license_class or 'Chưa đủ thông số', status_badge(obj.status, obj.get_status_display())]
     if key == 'catalogs': return [obj.name, obj.get_category_display(), obj.description]
-    if key == 'assignments': return [obj.driver.full_name, obj.vehicle.license_plate, display_date(obj.start_at), display_date(obj.end_at)]
-    if key == 'devices': return [obj.device_code, obj.name, obj.vehicle.license_plate, status_badge(obj.status, obj.get_status_display()), display_date(obj.last_seen_at)]
     if key == 'drivers': return [obj.full_name, obj.phone, status_badge(obj.approval_status, obj.get_approval_status_display()), status_badge('ACTIVE' if obj.user.is_active else 'DISABLED', 'Hoạt động' if obj.user.is_active else 'Đã vô hiệu hóa')]
     return [obj.pk, obj.assignment.driver.full_name, obj.assignment.vehicle.license_plate, display_date(obj.started_at), display_date(obj.ended_at), status_badge(obj.status, obj.get_status_display())]
 
@@ -183,7 +189,7 @@ def listing(request, key):
         for field in fields: condition |= Q(**{field + '__icontains': query})
         rows = rows.filter(condition)
     state_field = 'approval_status' if key == 'drivers' else 'status'
-    choices = model._meta.get_field(state_field).choices if key in ('vehicles', 'devices', 'drivers', 'sessions') else []
+    choices = model._meta.get_field(state_field).choices if key in ('vehicles', 'drivers', 'sessions') else []
     state = request.GET.get('status', '')
     if state and state in dict(choices): rows = rows.filter(**{state_field: state})
     pagination = Paginator(rows.select_related().order_by('-pk'), 20).get_page(request.GET.get('page'))
@@ -446,8 +452,3 @@ def driver_action(request, pk):
         else: raise PermissionDenied
     messages.success(request, 'Đã cập nhật trạng thái.')
     return redirect(reverse('frontend:driver-detail', args=[pk]) + '?tab=profile')
-
-
-@login_required
-def deferred(request, title):
-    return page(request, 'deferred.html', title=title)

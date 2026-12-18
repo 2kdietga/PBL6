@@ -205,10 +205,6 @@ Nếu TLS kết thúc ở proxy, cấu hình `SECURE_PROXY_SSL_HEADER = ('HTTP_X
 
 Django ASGI có thể spool body trước khi view chạy; không dùng cấu hình ASGI mặc định để cam kết toàn bộ đường truyền chỉ nằm trong RAM. Kiểm tra buffering của server/proxy thực tế trước triển khai. Tests xác nhận handler Django giữ ảnh trong RAM và byte gửi HF không đổi; không kiểm chứng hạ tầng bên ngoài hay chính sách lưu trữ nội bộ của HF.
 
-## Kiểm thử
+## Nghiệm thu trên Raspberry Pi
 
-```shell
-python manage.py test driving.test_device_api --settings=config.test_settings --noinput
-```
-
-HF được mock trong test, không gửi ảnh tài xế thật. Đã đọc schema endpoint thật, nhưng cần chạy nghiệm thu với Pi/camera và hồ sơ đã duyệt để đo cosine, hiệu chỉnh threshold/margin và độ ổn định trong cabin thực tế.
+Chạy với Pi, camera và hồ sơ đã duyệt để đo cosine, hiệu chỉnh threshold và margin, rồi đánh giá độ ổn định trong cabin.

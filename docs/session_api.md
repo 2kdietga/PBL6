@@ -165,8 +165,6 @@ if status == 201 and body['code'] == 'SESSION_STARTED':
 
 Vòng điều khiển cần bắt requests.RequestException và ValueError khi mất mạng/response không phải JSON. Start timeout thì đọc context; end timeout gửi lại cùng session_id. Chỉ một request điều khiển đang chờ trên Pi.
 
-## Kiểm thử
+## Nghiệm thu trên Raspberry Pi
 
-`python manage.py test driving frontend config accounts violations --settings=config.test_settings --noinput`
-
-Test dùng SQLite trong RAM, mock HF. Chưa chứng minh khóa đồng thời trên PostgreSQL hoặc camera thật; nghiệm thu Pi cần thử mở/đóng, timeout, không có phân công và hai request start đồng thời trên PostgreSQL.
+Kiểm tra mở và đóng phiên, timeout, trường hợp không có phân công và hai request start đồng thời trên PostgreSQL.

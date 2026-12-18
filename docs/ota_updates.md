@@ -171,11 +171,9 @@ health check và bản dự phòng; server chưa chặn OTA theo phiên lái.
 ## Kiểm chứng
 
 ```sh
-python manage.py check --settings=config.test_settings
-python manage.py test firmware_ota device_control frontend accounts --settings=config.test_settings
+python manage.py check
 ```
 
-Test dùng database bộ nhớ và thư mục ZIP tạm, không gọi broker thật. Nghiệm thu
-thật: thêm ACL, upload ZIP bằng tài khoản kỹ thuật, admin duyệt/triển khai, Pi
+Nghiệm thu trên thiết bị: thêm ACL, upload ZIP bằng tài khoản kỹ thuật, admin duyệt/triển khai, Pi
 offline rồi reconnect, tải và đối chiếu hash, báo thành công/khôi phục, thử mất
-file sau restart. Chưa triển khai lên Render hoặc cài gói lên Pi bằng các test.
+file sau restart.

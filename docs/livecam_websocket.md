@@ -97,7 +97,6 @@ python -m uvicorn config.asgi:application --host 0.0.0.0 --port 8000
 Dùng `WEB_SERVER_URL=http://IP-MAY-CHAY-WEB:8000` cho Pi, thêm IP đó vào
 `DJANGO_ALLOWED_HOSTS`. `manage.py runserver` mặc định của dự án không phục vụ
 WebSocket. Muốn chạy cả MQTT/face worker như Render, dùng `python run_services.py`.
-Để kiểm tra với SQLite tách biệt: `python manage.py test device_control --settings=config.test_settings`.
 
 ## Giữ kết nối và hạn mức
 
