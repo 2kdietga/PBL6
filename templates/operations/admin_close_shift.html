@@ -1,0 +1,10 @@
+{% if shift.closed_at %}
+<section class="card"><div class="card-header"><h2>Admin đã kết thúc ca</h2></div><div class="card-body"><p>{{ shift.closed_by.username|default:'Admin' }} · {{ shift.closed_at|date:'d/m/Y H:i:s' }}</p><p>{{ shift.close_reason|linebreaksbr }}</p></div></section>
+{% elif is_admin and not shift.cancelled and not actual.completed %}
+<section class="card"><div class="card-header"><h2>Kết thúc ca lái</h2></div><div class="card-body">
+{% if can_close %}
+<p>Ca hiện không có phiên đang chạy. Kết thúc ca sẽ hoàn tất chuyến đang mở nếu có và giữ nguyên lịch sử các phiên.</p>
+<form method="post" action="{% url 'frontend:shift-close' shift.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}"><div class="field"><label for="close-shift-reason">Lý do kết thúc ca</label><textarea id="close-shift-reason" name="reason" required maxlength="2000" rows="2"></textarea></div><div class="form-actions"><button type="submit" class="button danger" data-confirm="Kết thúc ca này và hoàn tất chuyến đang mở? Không thể nhận thêm lượt lái trong ca này.">Kết thúc ca</button></div></form>
+{% else %}<p>Ca còn phiên lái đang chạy. Cần kết thúc phiên trước khi kết thúc ca.</p><button type="button" class="button danger" disabled>Kết thúc ca</button>{% endif %}
+</div></section>
+{% endif %}

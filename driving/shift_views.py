@@ -20,7 +20,7 @@ from .shift_services import attendance, monthly_summaries, save_shift, shift_act
 
 def visible(user):
     rows = DrivingShift.objects.select_related('assignment__driver', 'assignment__vehicle',
-        'second_assignment__driver', 'trip', 'replacement__assignment__driver', 'replacement__second_assignment__driver').prefetch_related(
+        'second_assignment__driver', 'trip', 'closed_by', 'replacement__assignment__driver', 'replacement__second_assignment__driver').prefetch_related(
             Prefetch('sessions', queryset=DrivingSession.objects.select_related('assignment__driver').order_by('started_at', 'pk')))
     return rows if is_admin(user) else rows.filter(Q(assignment__driver__user=user) | Q(second_assignment__driver__user=user))
 
@@ -99,11 +99,26 @@ def detail(request, pk):
                 version=revision(shift), audits=shift.audits.all() if is_admin(request.user) else [],
                 my_acknowledged_at=shift.second_acknowledged_at if second_driver else shift.acknowledged_at,
                 my_explanation=shift.second_explanation if second_driver else shift.explanation,
-                can_correct=not shift.cancelled and not shift.decision and not actual['active'] and not actual['trip_active'],
-                can_edit=not shift.cancelled and not shift.decision and shift.start_at > timezone.now() and not actual['count'],
-                can_delete=not actual['count'],
+                can_correct=not shift.cancelled and not shift.closed_at and not shift.decision and not actual['active'] and not actual['trip_active'],
+                can_edit=not shift.cancelled and not shift.closed_at and not shift.decision and shift.start_at > timezone.now() and not actual['count'],
+                can_delete=not actual['count'] and not shift.closed_at,
+                can_close=not shift.cancelled and not actual['completed'] and not actual['active'],
                 trip_events=trip.events.select_related('session__assignment__driver')[:20] if trip and is_admin(request.user) else [],
                 decisions=DrivingShift.Decision.choices, **management_context)
+
+
+@admin_required
+@require_POST
+def close(request, pk):
+    from .admin_shift_services import close_shift
+    get_object_or_404(DrivingShift, pk=pk)
+    try:
+        close_shift(pk, request.POST.get('version'), request.user, request.POST.get('reason'))
+    except ValidationError as exc:
+        messages.error(request, ' '.join(exc.messages))
+    else:
+        messages.success(request, 'Đã kết thúc ca và hoàn tất chuyến nếu có. Lịch sử phiên được giữ nguyên.')
+    return redirect('frontend:shift-detail', pk=pk)
 
 
 @admin_required

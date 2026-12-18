@@ -22,11 +22,13 @@ def attendance(shift, now=None):
     active = any(s.status == 'STARTED' for s in sessions)
     trip = getattr(shift, 'trip', None)
     trip_active = bool(trip and trip.status == 'ACTIVE')
-    completed = bool(trip and trip.status == 'COMPLETED')
+    completed = bool(shift.closed_at or (trip and trip.status == 'COMPLETED'))
     late = max(0, math.ceil((first - shift.start_at).total_seconds() / 60)) if first else 0
     punctuality = 'LATE' if first and first > shift.start_at + timedelta(minutes=shift.grace_minutes) else 'ON_TIME'
     if shift.cancelled:
         label = 'Nhầm phân công · đã điều chỉnh' if hasattr(shift, 'replacement') else 'Đã hủy'
+    elif shift.closed_at:
+        label = 'Admin đã kết thúc ca'
     elif shift.decision:
         label = shift.get_decision_display()
     elif first:
@@ -39,6 +41,8 @@ def attendance(shift, now=None):
         label = 'Nghi vắng · chờ xác nhận'
     if shift.cancelled:
         activity = label
+    elif shift.closed_at:
+        activity = 'Đã kết thúc ca bởi admin'
     elif completed:
         activity = 'Đã hoàn tất chuyến'
     elif trip_active:
@@ -64,7 +68,8 @@ def snapshot(shift):
     return {field: (value.isoformat() if hasattr(value, 'isoformat') else value)
             for field in ('assignment_id', 'second_assignment_id', 'second_acknowledged_at',
                           'second_explanation', 'second_explained_at', 'start_at', 'end_at', 'early_minutes', 'grace_minutes', 'note',
-                          'cancelled', 'decision', 'admin_response', 'explanation', 'acknowledged_at', 'replaces_id')
+                          'cancelled', 'decision', 'admin_response', 'explanation', 'acknowledged_at', 'replaces_id',
+                          'closed_at', 'closed_by_id', 'close_reason')
             for value in [getattr(shift, field)]}
 
 
@@ -108,7 +113,7 @@ def save_shift(form, user):
         require_revision(form.cleaned_data.get('version'), old)
         if old.assignment_id != assignment.pk:
             raise ValidationError('Không đổi phân công của ca. Hãy hủy và tạo ca mới.')
-        if old.cancelled or old.decision or old.start_at <= timezone.now() or old.sessions.exists():
+        if old.cancelled or old.closed_at or old.decision or old.start_at <= timezone.now() or old.sessions.exists():
             raise ValidationError('Ca đã bắt đầu hoặc đã xử lý không được sửa lịch. Hãy dùng giải trình để ghi nhận ngoại lệ.')
         before = snapshot(old)
         shift.acknowledged_at = None
@@ -133,6 +138,8 @@ def delete_shift(pk, version, user):
     lock_assignments([original.assignment_id, original.second_assignment_id])
     shift = DrivingShift.objects.select_for_update().get(pk=pk)
     require_revision(version, shift)
+    if shift.closed_at:
+        raise ValidationError('Ca đã kết thúc; giữ lại lịch sử, không được xóa.')
     if shift.sessions.exists():
         raise ValidationError('Không thể xóa lịch đã có phiên lái, kể cả phiên đã kết thúc.')
     ShiftAudit.objects.create(shift=shift, actor=user, actor_name=user.username,
@@ -152,7 +159,7 @@ def correct_shift(pk, form, user):
     locked = lock_assignments([original.assignment_id, original.second_assignment_id, target_id, second.pk if second else None])
     old = DrivingShift.objects.select_for_update().get(pk=pk)
     require_revision(form.cleaned_data.get('version'), old)
-    if old.cancelled or old.decision or hasattr(old, 'replacement'):
+    if old.cancelled or old.closed_at or old.decision or hasattr(old, 'replacement'):
         raise ValidationError('Ca đã được xử lý, không thể điều chỉnh.')
     if old.sessions.filter(Q(status='STARTED') | Q(ended_at__isnull=True)).exists():
         raise ValidationError('Cần kết thúc tất cả phiên lái trước khi điều chỉnh lịch.')
@@ -186,6 +193,8 @@ def shift_action(pk, data, user):
     locked = lock_assignments([original.assignment_id, original.second_assignment_id])
     shift = DrivingShift.objects.select_for_update().get(pk=pk)
     require_revision(data.get('version'), shift)
+    if shift.closed_at and data.get('action') != 'review':
+        raise ValidationError('Ca đã được admin kết thúc, không thể thay đổi.')
     before = snapshot(shift)
     action = data.get('action')
     if action in ('acknowledge', 'explain'):
@@ -235,7 +244,7 @@ def shift_action(pk, data, user):
 
 def select_shift(assignment, now):
     rows = list(DrivingShift.objects.select_for_update(of=('self',)).filter(Q(assignment=assignment) | Q(second_assignment=assignment), cancelled=False,
-                decision='', start_at__lte=now + timedelta(minutes=120)).exclude(trip__status='COMPLETED').order_by('-start_at', '-pk'))
+                closed_at__isnull=True, decision='', start_at__lte=now + timedelta(minutes=120)).exclude(trip__status='COMPLETED').order_by('-start_at', '-pk'))
     current = [s for s in rows if s.start_at <= now < s.end_at]
     upcoming = [s for s in rows if s.start_at > now >= s.start_at - timedelta(minutes=s.early_minutes)]
     overdue = [s for s in rows if s.end_at <= now]
@@ -259,7 +268,7 @@ def monthly_summaries(driver_ids, month):
               for pk in driver_ids}
     rows = DrivingShift.objects.filter(Q(assignment__driver_id__in=driver_ids) | Q(second_assignment__driver_id__in=driver_ids), cancelled=False,
         start_at__gte=start, start_at__lt=next_month).order_by().values(
-            'pk', 'assignment__driver_id', 'second_assignment__driver_id', 'start_at', 'end_at', 'decision', 'trip__status').annotate(
+            'pk', 'assignment__driver_id', 'second_assignment__driver_id', 'start_at', 'end_at', 'decision', 'trip__status', 'closed_at').annotate(
                 first_start=Min('sessions__started_at'), session_count=Count('sessions'),
                 first_count=Count('sessions', filter=Q(sessions__assignment_id=F('assignment_id'))),
                 second_count=Count('sessions', filter=Q(sessions__assignment_id=F('second_assignment_id'))))
@@ -281,13 +290,13 @@ def monthly_summaries(driver_ids, month):
                 counts = result[driver_id]
                 counts['total'] += 1
                 counts['shared'] += 1
-                if shift['trip__status'] == 'COMPLETED' or shift['end_at'] <= now:
+                if shift['closed_at'] or shift['trip__status'] == 'COMPLETED' or shift['end_at'] <= now:
                     counts['due'] += 1
                     counts['performed'] += bool(shift[count_key])
             continue
         counts = result[shift['assignment__driver_id']]
         counts['total'] += 1
-        if shift['trip__status'] != 'COMPLETED' and shift['end_at'] > now:
+        if not shift['closed_at'] and shift['trip__status'] != 'COMPLETED' and shift['end_at'] > now:
             continue
         counts['due'] += 1
         if shift['session_count']:

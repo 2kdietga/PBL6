@@ -1,7 +1,8 @@
 # Quản lý phiên lái và vi phạm theo ca
 
 > Ca hiện có chuyến thực tế (`trip_id`) nối các lượt lái. Giờ cuối trên lịch là
-> dự kiến; chỉ xác nhận `TRIP_COMPLETED` trên Pi mới hoàn tất chuyến/ca.
+> dự kiến; tài xế xác nhận `TRIP_COMPLETED` trên Pi hoặc admin kết thúc ca khi
+> không còn phiên đang chạy sẽ hoàn tất chuyến/ca.
 > Xem [luồng chuyến và đổi tài xế](trip_api.md).
 
 Giao diện admin dùng liên kết sẵn có `Violation.session → DrivingSession.shift`.
@@ -38,6 +39,11 @@ Không sửa dữ liệu hoặc tự ghép phiên vào ca theo ngày/giờ. Khô
   quan và đường dẫn đến hàng chờ vi phạm của chính phiên đó.
 
 ## Chi tiết ca và duyệt vi phạm
+
+- Admin có mục **Kết thúc ca lái**: nhập lý do rồi xác nhận. Chỉ được bấm khi
+  không có session STARTED của cả hai tài xế. Server kiểm tra lại lúc gửi,
+  đồng thời hoàn tất trip nếu có và lưu người thực hiện/thời điểm/lý do.
+  Không đóng hộ session đang chạy. Phiên, vi phạm và lịch sử được giữ nguyên.
 
 - Chi tiết ca có số phiên thực tế, số vi phạm chờ (kèm mức cao), đã xác nhận và
   bảng phiên với tài xế thực tế. Ca có hơn 20 phiên có link đến danh sách đầy đủ.

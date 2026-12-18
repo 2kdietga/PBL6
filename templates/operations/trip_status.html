@@ -1,4 +1,6 @@
-{% if trip %}
+{% if shift.closed_at %}
+  <span class="tag good">Admin đã kết thúc ca</span><small class="operation-sub">{{ shift.closed_at|date:'d/m/Y H:i' }}</small>
+{% elif trip %}
   <span class="tag {% if trip.status == 'ACTIVE' %}warn{% else %}good{% endif %}">{{ trip.get_status_display }}</span>
   <small class="operation-sub">Chuyến {{ trip.pk|stringformat:'s'|slice:':8' }}{% if trip.completed_at %} · {{ trip.completed_at|date:'d/m/Y H:i' }}{% endif %}</small>
 {% endif %}

@@ -53,6 +53,8 @@ class DrivingSession(models.Model):
 
     def clean(self):
         super().clean()
+        if not self.pk and self.shift_id and self.shift.closed_at:
+            raise ValidationError('Ca đã được admin kết thúc; không thể mở thêm phiên.')
         if self.shift_id and self.assignment_id not in (self.shift.assignment_id, self.shift.second_assignment_id):
             raise ValidationError('Ca lái phải thuộc cùng phân công với phiên lái.')
         if self.assignment_id and self.vehicle_id != self.assignment.vehicle_id:
@@ -116,6 +118,10 @@ class DrivingShift(models.Model):
     grace_minutes = models.PositiveSmallIntegerField(default=5)
     note = models.TextField(blank=True)
     cancelled = models.BooleanField(default=False)
+    closed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    closed_by = models.ForeignKey('accounts.User', null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name='closed_driving_shifts', editable=False)
+    close_reason = models.TextField(blank=True, editable=False)
     acknowledged_at = models.DateTimeField(null=True, blank=True)
     explanation = models.TextField(blank=True)
     explained_at = models.DateTimeField(null=True, blank=True)

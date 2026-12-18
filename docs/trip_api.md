@@ -8,8 +8,9 @@
 - **Trip** là chuyến thực tế của ca, tạo khi lần xác thực mở phiên đầu tiên thành
   công. Mỗi ca có một trip; nhiều session có thể nối tiếp trong cùng trip.
 - **Session** là lượt lái của một tài xế. Đóng session/đổi người không đóng trip.
-- Chỉ `TRIP_COMPLETED` từ thiết bị đã xác thực mới đặt trip thành COMPLETED và
-  ghi `completed_at`. Thời gian thực tế do server ghi, có thể sớm/muộn hơn dự kiến.
+- `TRIP_COMPLETED` từ thiết bị đã xác thực đặt trip thành COMPLETED và ghi
+  `completed_at`. Admin cũng có thể kết thúc ca trên web khi không còn session
+  STARTED trong ca. Thời gian thực tế do server ghi, có thể sớm/muộn hơn dự kiến.
 - Không có timer tự đóng ca/trip/session. Không mở trip của ca khác trên cùng
   xe khi trip trước còn ACTIVE. Lượt tiếp theo vẫn thuộc ca của trip đang mở,
   kể cả khi đã sang khung giờ dự kiến của một ca khác.
@@ -174,9 +175,22 @@ tích hợp vào runtime AI thật; runtime đó không nằm trong repository n
 
 ## Admin và dữ liệu cũ
 
+- Trong chi tiết ca, admin có nút **Kết thúc ca** và trường lý do bắt buộc.
+  Nút bị khóa nếu bất kỳ tài xế nào trong ca còn session STARTED. Backend kiểm
+  tra lại trong transaction với cùng khóa xe/phân công dùng khi Pi mở phiên;
+  mở trang trước khi Pi nhận lượt không cho phép bỏ qua kiểm tra này.
+- Khi đóng ca, chuyến ACTIVE của ca được hoàn tất cùng lúc. Các session đã
+  kết thúc, thời gian và vi phạm của chúng không bị sửa. Pi đọc context sẽ thấy
+  active_trip=null; không được nhận lượt mới trong ca đã đóng.
+- Ca chưa có trip (kể cả dữ liệu cũ) có thể được admin đóng mà không tạo trip/
+  session giả. `closed_at`, `closed_by` và `close_reason` lưu quyết định admin;
+  ShiftAudit ghi người thực hiện, lý do và dữ liệu trước/sau. Không tạo sự kiện
+  thiết bị giả mang danh Pi. Không có chức năng mở lại ca đã đóng.
+
 - Form ca đổi nhãn Dự kiến kết thúc. Chi tiết ca có khởi hành, dự kiến và hoàn
   tất thực tế, trạng thái chuyến và lịch sử đổi người/kết thúc.
-- Chuyến còn mở không được chốt đánh giá/điều chỉnh lịch, kể cả giữa hai phiên.
+- Chuyến còn mở không được chốt đánh giá/điều chỉnh lịch, kể cả giữa hai phiên;
+  admin có thể kết thúc ca trước nếu không còn phiên chạy.
   Báo cáo không coi chuyến quá dự kiến đang mở là ca đã kết thúc.
 - Lịch có danh sách chuyến đang mở kể cả ngoài tuần đang xem. Danh sách phiên
   ưu tiên các chuyến còn ACTIVE; hiển thị rõ khi chờ người tiếp theo.
