@@ -1,0 +1,5 @@
+<div class="operation-metrics">
+  <a class="operation-metric" href="{{ pending_url }}"><span>Chờ xác nhận</span><strong>{{ stats.pending }}</strong><small>Cần xem bằng chứng</small></a>
+  {% if high_url %}<a class="operation-metric attention" href="{{ high_url }}"><span>Mức cao đang chờ</span><strong>{{ stats.high_pending }}</strong><small>Ưu tiên kiểm tra</small></a>{% endif %}
+  <a class="operation-metric" href="{{ approved_url }}"><span>Đã xác nhận</span><strong>{{ stats.approved }}</strong><small>Trong tổng {{ stats.total }} ghi nhận</small></a>
+</div>

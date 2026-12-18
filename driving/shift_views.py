@@ -77,6 +77,19 @@ def edit(request, pk=None):
 def detail(request, pk):
     shift = get_object_or_404(visible(request.user), pk=pk)
     actual = attendance(shift)
+    management_context = {}
+    if is_admin(request.user):
+        from frontend.operations import query_url, violation_counts
+        from violations.models import Violation
+        from django.db.models import Count
+        shift_sessions = DrivingSession.objects.filter(shift=shift).select_related('assignment__driver', 'vehicle').annotate(
+            pending_count=Count('violations', filter=Q(violations__status='PENDING')),
+            approved_count=Count('violations', filter=Q(violations__status='APPROVED'))).order_by('started_at', 'pk')
+        management_context = dict(violation_stats=violation_counts(Violation.objects.filter(session__shift=shift)),
+            management_sessions=shift_sessions[:20], management_session_count=actual['count'],
+            management_sessions_url=query_url('frontend:sessions', {}, view='sessions', shift=pk),
+            management_violations_url=query_url('frontend:violations', {}, view='events', status='all', shift=pk),
+            management_pending_url=query_url('frontend:violations', {}, view='events', status='PENDING', shift=pk))
     second_driver = bool(shift.second_assignment_id and shift.second_assignment.driver.user_id == request.user.pk)
     return page(request, 'shift_detail.html', title=f'Ca lái #{shift.pk}', shift=shift, actual=actual,
                 version=revision(shift), audits=shift.audits.all() if is_admin(request.user) else [],
@@ -85,7 +98,7 @@ def detail(request, pk):
                 can_correct=not shift.cancelled and not shift.decision and not actual['active'],
                 can_edit=not shift.cancelled and not shift.decision and shift.start_at > timezone.now() and not actual['count'],
                 can_delete=not actual['count'],
-                decisions=DrivingShift.Decision.choices)
+                decisions=DrivingShift.Decision.choices, **management_context)
 
 
 @admin_required

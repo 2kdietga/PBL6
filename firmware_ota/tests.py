@@ -197,6 +197,10 @@ class OTATests(TestCase):
 
     def test_retention_keeps_two_approved_files_and_history(self):
         first, second, third = [self.release(f'1.{n}', approved=True) for n in range(3)]
+        # Windows clock resolution can give all three reviews the same timestamp.
+        reviewed_at = timezone.now()
+        for index, release in enumerate((first, second, third)):
+            SoftwareRelease.objects.filter(pk=release.pk).update(reviewed_at=reviewed_at + timedelta(seconds=index))
         with self.captureOnCommitCallbacks(execute=True):
             prune_releases()
         first.refresh_from_db()

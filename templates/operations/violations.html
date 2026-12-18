@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% load static status_tags %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/operations.css' %}">
+<div class="page-heading"><div><p class="eyebrow">GIÁM SÁT & XỬ LÝ</p><h1>Vi phạm</h1><p class="subtitle">Ưu tiên mức cao đang chờ xác nhận. Mỗi ghi nhận được duyệt riêng sau khi xem video.</p></div><a class="button" href="{% url 'frontend:sessions' %}">Xem phiên lái →</a></div>
+{% if scope_label %}<div class="notice"><strong>Đang xem {{ scope_label }}</strong> · <a href="{{ scope_url }}">Xem chi tiết</a> · <a href="{{ groups_url }}">Về danh sách theo ca</a></div>{% endif %}
+{% include 'operations/violation_metrics.html' %}
+{% include 'operations/filters.html' %}
+<section class="card">
+<nav class="assignment-tabs" aria-label="Cách xem vi phạm"><a href="{{ groups_url }}" {% if not is_events %}aria-current="page"{% endif %}>Theo ca</a><a href="{{ events_url }}" {% if is_events %}aria-current="page"{% endif %}>Từng vi phạm</a></nav>
+{% if is_events %}
+<div class="table-scroll" tabindex="0" role="region" aria-label="Danh sách từng vi phạm"><table><thead><tr><th>Vi phạm / thời điểm</th><th>Ca / phiên</th><th>Tài xế / xe</th><th>Loại / mức độ</th><th>Trạng thái</th><th>Xử lý</th></tr></thead><tbody>
+{% for item in events %}{% with vp=item.violation %}<tr><td><strong>VP-{{ vp.pk }}</strong><small class="operation-sub">{{ vp.detected_at|date:'d/m/Y H:i:s' }}</small></td><td>{% if vp.session.shift_id %}<a href="{% url 'frontend:shift-detail' vp.session.shift_id %}">Ca #{{ vp.session.shift_id }}</a>{% else %}<span class="muted">Chưa gắn ca</span>{% endif %}<small class="operation-sub"><a href="{% url 'frontend:session-detail' vp.session_id %}">Phiên #{{ vp.session_id }}</a></small></td><td>{{ vp.session.assignment.driver.full_name }}<small class="operation-sub">{{ vp.session.vehicle.license_plate }}</small></td><td>{{ vp.violation_type.name }}<small class="operation-sub {% if vp.severity == 'HIGH' %}operation-danger{% endif %}">{{ vp.get_severity_display }}</small></td><td>{% status_badge vp.status vp.get_status_display %}</td><td><a class="button {% if vp.status == 'PENDING' %}primary{% endif %}" href="{{ item.url }}">{% if vp.status == 'PENDING' %}Xem & duyệt{% else %}Chi tiết{% endif %}</a></td></tr>{% endwith %}
+{% empty %}<tr><td colspan="6"><div class="empty-state"><h2>Không có vi phạm phù hợp</h2><p>Chưa có dữ liệu phù hợp.</p><a class="button" href="{{ all_url }}">Xem tất cả trạng thái</a></div></td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}
+<div class="card-header"><small>Số liệu trong phạm vi bộ lọc; trạng thái quyết định nhóm ca được hiển thị.</small></div>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Vi phạm theo ca"><table><thead><tr><th>Ca / thời gian</th><th>Xe / tài xế trong ca</th><th>Chờ xác nhận</th><th>Đã xác nhận</th><th>Tổng ghi nhận</th><th>Thao tác</th></tr></thead><tbody>
+{% for group in groups %}<tr><td><a class="operation-title" href="{{ group.context_url }}">{{ group.label }}</a>{% if group.shift.cancelled %}<span class="tag">Ca đã hủy / điều chỉnh</span>{% endif %}<small class="operation-sub">{{ group.start|date:'d/m/Y H:i' }} → {{ group.end|date:'H:i d/m'|default:'Đang mở' }}</small></td><td><strong>{{ group.vehicle }}</strong><small class="operation-sub">{{ group.drivers }}</small></td><td><strong>{{ group.pending }}</strong>{% if group.high_pending %}<small class="operation-sub operation-danger">{{ group.high_pending }} mức cao</small>{% endif %}</td><td>{{ group.approved }}</td><td>{{ group.total }}</td><td><a class="button {% if group.pending %}primary{% endif %}" href="{{ group.url }}">Xem vi phạm →</a></td></tr>
+{% empty %}<tr><td colspan="6"><div class="empty-state"><h2>Không có ca cần xử lý trong bộ lọc này</h2><p>Chưa có dữ liệu phù hợp.</p><a class="button" href="{{ all_url }}">Xem tất cả trạng thái</a></div></td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% include 'operations/pagination.html' %}
+</section>
+{% endblock %}

@@ -40,8 +40,8 @@ class ViolationTests(TestCase):
     def test_admin_list_search_filter_and_evidence_detail(self):
         self.client.force_login(self.admin)
         self.assertContains(self.client.get(self.url('violations')), '43C-11111')
-        self.assertNotContains(self.client.get(self.url('violations'), {'q': 'unknown'}), '43C-11111')
-        self.assertNotContains(self.client.get(self.url('violations'), {'status': 'APPROVED'}), '43C-11111')
+        self.assertEqual(self.client.get(self.url('violations'), {'q': 'unknown'}).context['groups'], [])
+        self.assertEqual(self.client.get(self.url('violations'), {'status': 'APPROVED'}).context['groups'], [])
         Evidence.objects.create(violation=self.violation, type='VIDEO', url='https://example.com/clip.mp4', captured_at=timezone.now())
         response = self.client.get(self.url('violation-detail', self.violation.pk))
         self.assertContains(response, self.evidence.url)
@@ -220,9 +220,9 @@ class ViolationTests(TestCase):
         self.client.force_login(self.admin)
         for index in range(21):
             Violation.objects.create(session=self.session, violation_type=self.kind, severity='LOW', detected_at=timezone.now())
-        response = self.client.get(self.url('violations'), {'page': '2'})
+        response = self.client.get(self.url('violations'), {'view': 'events', 'page': '2'})
         self.assertEqual(response.context['pagination'].number, 2)
-        self.assertEqual(len(response.context['rows']), 2)
+        self.assertEqual(len(response.context['events']), 2)
         self.assertEqual(self.client.post(self.url('create', 'violations'), {}).status_code, 403)
         Violation.objects.all().delete()
         self.assertContains(self.client.get(self.url('violations')), 'Chưa có dữ liệu phù hợp.')

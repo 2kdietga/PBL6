@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% load status_tags %}
 {% block content %}
-<div class="page-heading"><h1>{{ title }}</h1><a class="button" href="{% url 'frontend:violations' %}">← Danh sách vi phạm</a></div>
+<div class="page-heading"><h1>{{ title }}</h1><div class="form-actions"><a class="button" href="{% if review_back %}{{ review_back }}{% else %}{% url 'frontend:violations' %}{% endif %}">← Danh sách vi phạm</a>{% if next_pending_url %}<a class="button primary" href="{{ next_pending_url }}">Chờ xác nhận tiếp theo →</a>{% endif %}</div></div>
+{% if is_admin %}<p class="notice">{% if violation.session.shift_id %}<a href="{% url 'frontend:shift-detail' violation.session.shift_id %}">Ca #{{ violation.session.shift_id }}</a> / {% else %}Chưa gắn ca / {% endif %}<a href="{% url 'frontend:session-detail' violation.session_id %}">Phiên #{{ violation.session_id }}</a> · {{ violation.session.assignment.driver.full_name }}</p>{% endif %}
 <div class="record-grid{% if not is_admin and not appeal and not can_appeal %} single-column{% endif %}"><div>
 <section class="card">
   <div class="card-header"><h2>Thông tin vi phạm</h2>{% status_badge violation.status violation.get_status_display %}</div>
@@ -46,7 +47,7 @@
       {% endif %}
       {% if is_admin and can_review_appeal %}
       <form method="post" action="{% url 'frontend:appeal-review' violation.pk %}">
-        {% csrf_token %}<input type="hidden" name="version" value="{{ version }}">
+        {% csrf_token %}<input type="hidden" name="back" value="{{ review_back }}"><input type="hidden" name="version" value="{{ version }}">
         {% include 'includes/fields.html' with form=appeal_review_form %}
         <div class="form-actions">
           <button class="button danger" name="action" value="appeal_reject" data-confirm="Từ chối kháng cáo và giữ nguyên vi phạm?">Từ chối kháng cáo</button>
@@ -71,12 +72,12 @@
   <div class="card-body">
     {% if violation.status == 'PENDING' %}
     <form method="post" action="{% url 'frontend:violation-review' violation.pk %}">
-      {% csrf_token %}<input type="hidden" name="version" value="{{ version }}">{% include 'includes/fields.html' %}
+      {% csrf_token %}<input type="hidden" name="back" value="{{ review_back }}"><input type="hidden" name="version" value="{{ version }}">{% include 'includes/fields.html' %}
       <div class="form-actions"><button class="button danger" name="action" value="reject" data-confirm="Từ chối vi phạm này?">Từ chối</button><button class="button primary" name="action" value="approve" data-confirm="Xác nhận vi phạm này?">Xác nhận vi phạm</button></div>
     </form>
     {% elif can_reopen %}
     <p class="muted">Vi phạm đã được xử lý.</p>
-    <form method="post" action="{% url 'frontend:violation-review' violation.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}"><button class="button" name="action" value="reopen" data-confirm="Đưa vi phạm về trạng thái chờ xác nhận?">Xem xét lại</button></form>
+    <form method="post" action="{% url 'frontend:violation-review' violation.pk %}">{% csrf_token %}<input type="hidden" name="back" value="{{ review_back }}"><input type="hidden" name="version" value="{{ version }}"><button class="button" name="action" value="reopen" data-confirm="Đưa vi phạm về trạng thái chờ xác nhận?">Xem xét lại</button></form>
     {% else %}<p class="muted">Xem kết quả tại mục Kháng cáo.</p>{% endif %}
   </div>
 </section>

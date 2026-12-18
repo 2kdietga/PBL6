@@ -58,7 +58,7 @@ def page(request, template, **context):
     if current in ('iot', 'iot-detail'):
         current = 'devices'
     active = {'home': 'dashboard', 'driver-detail': 'drivers', 'driver-action': 'drivers',
-              'violation-detail': 'violations', 'violation-review': 'violations', 'face': 'profile',
+              'violation-detail': 'violations', 'violation-review': 'violations', 'session-detail': 'sessions', 'face': 'profile',
               'appeal-submit': 'violations', 'appeal-review': 'appeals', 'shift-create': 'shifts', 'shift-edit': 'shifts', 'shift-detail': 'shifts', 'shift-action': 'shifts', 'shift-report': 'shifts', 'device-key': 'devices'}.get(current, current)
     if current in ('create', 'edit'):
         active = request.resolver_match.kwargs.get('key', current)
@@ -168,6 +168,9 @@ def cells(key, obj):
 
 @login_required
 def listing(request, key):
+    if key == 'sessions' and is_admin(request.user):
+        from driving.management_views import sessions
+        return sessions(request)
     if key == 'devices':
         from device_control.views import dashboard
         return dashboard(request)

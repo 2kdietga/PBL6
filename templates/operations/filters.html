@@ -1,0 +1,7 @@
+<form method="get" class="card operation-filters" aria-label="Bộ lọc {{ title|lower }}">
+  <input type="hidden" name="view" value="{% if is_events %}events{% elif is_sessions %}sessions{% else %}groups{% endif %}">
+  {% for field in filters.hidden_fields %}{{ field }}{% endfor %}
+  {% if filters.errors %}<div class="notice error" role="alert">Vui lòng kiểm tra bộ lọc. {{ filters.non_field_errors }}{% for field in filters.hidden_fields %}{{ field.errors }}{% endfor %}</div>{% endif %}
+  <div class="operation-filter-grid">{% for field in filters.visible_fields %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}</div>
+  <div class="operation-filter-actions"><span class="muted">{% if is_events or is_sessions %}Hiển thị từng bản ghi trong phạm vi đã chọn.{% else %}Mỗi ca một dòng; phiên chưa gắn ca hiển thị riêng.{% endif %}</span><div><a class="button subtle" href="{{ clear_url }}">Đặt lại</a><button class="button primary" type="submit">Lọc kết quả</button></div></div>
+</form>

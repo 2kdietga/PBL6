@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 from violations import views as violation_views
 from driving import shift_views
+from driving import management_views
 from . import assignment_views
 from device_control import views as iot_views
 from violations import video_api
@@ -10,6 +11,7 @@ from firmware_ota import views as ota_views
 app_name = 'frontend'
 
 urlpatterns = [
+    path('sessions/<int:pk>/', management_views.session_detail, name='session-detail'),
     path('ota/', ota_views.index, name='ota'),
     path('ota/upload/', ota_views.upload, name='ota-upload'),
     path('ota/<uuid:pk>/', ota_views.detail, name='ota-detail'),

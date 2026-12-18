@@ -25,6 +25,9 @@ def visible_violations(user):
 
 @login_required
 def listing(request):
+    if is_admin(request.user):
+        from .management_views import listing as management_listing
+        return management_listing(request)
     rows = visible_violations(request.user)
     query = request.GET.get('q', '').strip()
     if query:
@@ -52,6 +55,10 @@ def listing(request):
 
 
 def detail_page(request, violation, form=None, appeal_form=None, appeal_review_form=None):
+    management_context = {}
+    if is_admin(request.user):
+        from .management_views import review_navigation
+        management_context = review_navigation(request, violation)
     if form is None and is_admin(request.user):
         form = ViolationReviewForm(instance=violation)
     appeal = Appeal.objects.filter(violation=violation).first()
@@ -62,7 +69,7 @@ def detail_page(request, violation, form=None, appeal_form=None, appeal_review_f
                 can_review_appeal=bool(appeal and not appeal.deleted_at and appeal.status == 'PENDING' and violation.status == 'APPROVED'),
                 violation=violation, evidences=violation.evidences.filter(type='VIDEO'), form=form, version=revision(violation),
                 reviews=violation.reviews.all() if is_admin(request.user) else [],
-                can_reopen=violation.status != 'PENDING' and not hasattr(violation, 'appeal'))
+                can_reopen=violation.status != 'PENDING' and not hasattr(violation, 'appeal'), **management_context)
 
 
 @login_required
@@ -74,6 +81,8 @@ def detail(request, pk):
 @require_POST
 def review(request, pk):
     violation = get_object_or_404(visible_violations(request.user), pk=pk)
+    from .management_views import review_navigation
+    navigation = review_navigation(request, violation)
     try:
         form = review_violation(pk, request.POST, request.user)
     except ValidationError as exc:
@@ -82,7 +91,7 @@ def review(request, pk):
         if form is not None:
             return detail_page(request, violation, form)
         messages.success(request, 'Đã cập nhật trạng thái vi phạm.')
-    return redirect('frontend:violation-detail', pk=pk)
+    return redirect(navigation['review_detail_url'])
 
 
 @login_required
@@ -105,6 +114,8 @@ def appeal_submit(request, pk):
 @require_POST
 def appeal_review(request, pk):
     violation = get_object_or_404(visible_violations(request.user), pk=pk)
+    from .management_views import review_navigation
+    navigation = review_navigation(request, violation)
     try:
         form = resolve_appeal(pk, request.POST, request.user)
     except ValidationError as exc:
@@ -113,7 +124,7 @@ def appeal_review(request, pk):
         if form is not None:
             return detail_page(request, violation, appeal_review_form=form)
         messages.success(request, 'Đã xử lý kháng cáo và lưu phản hồi cho tài xế.')
-    return redirect('frontend:violation-detail', pk=pk)
+    return redirect(navigation['review_detail_url'])
 
 
 @login_required
