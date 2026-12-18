@@ -33,15 +33,28 @@
   <section id="configuration" data-device-panel aria-labelledby="config-title">
     <div class="device-config-grid">
       <section class="device-card device-config">
-        <div class="device-card-heading"><div><h2 id="config-title">Cấu hình phát hiện AI</h2><p>Điều chỉnh ngưỡng cảnh báo phù hợp với thiết bị.</p></div><span class="device-count">8 thông số</span></div>
+        <div class="device-card-heading"><div><h2 id="config-title">Xác nhận vi phạm và cảnh báo</h2><p>Chỉnh thời gian xác nhận, góc bắt đầu phát hiện và khoảng lặp cảnh báo.</p></div></div>
         <form method="post" id="ai-config-form" class="device-config-form">{% csrf_token %}{{ form.version }}
-          {% if form.errors %}<div class="form-error-summary" role="alert"><strong>Chưa lưu được cấu hình. Kiểm tra các giá trị bên dưới.</strong>{{ form.non_field_errors }}{{ form.version.errors }}</div>{% endif %}
+          {% if form.errors %}<div class="form-error-summary" role="alert"><strong>Chưa lưu được cấu hình.</strong>{{ form.non_field_errors }}{{ form.version.errors }}{{ form.action.errors }}</div>{% endif %}
+          {% if needs_update %}<p class="notice">Thiết bị đang có cấu hình theo định dạng cũ. Biểu mẫu hiển thị bộ mặc định để bạn lưu thành phiên bản mới.</p>{% endif %}
           <p id="iot-stale-form" class="notice" hidden>Có cấu hình mới được lưu ở nơi khác. Tải lại trang trước khi lưu; các giá trị đang nhập vẫn được giữ nguyên ở đây.</p>
-          {% for field in form.visible_fields %}
-          {% if forloop.counter == 1 %}<fieldset class="device-parameter-group"><legend><span>01</span> Phát hiện buồn ngủ</legend><p>Thời gian nhắm mắt và ngáp trước khi ghi nhận dấu hiệu.</p>{% elif forloop.counter == 3 %}</fieldset><fieldset class="device-parameter-group"><legend><span>02</span> Mất tập trung</legend><p>Góc và thời gian quay đầu, cúi đầu hoặc nhìn ra ngoài.</p>{% elif forloop.counter == 6 %}</fieldset><fieldset class="device-parameter-group"><legend><span>03</span> Điện thoại & vật thể</legend><p>Thời gian tương tác và độ tin cậy khi nhận diện vật thể.</p>{% endif %}
-          <div class="iot-field{% if field.errors %} has-error{% endif %}"><div>{{ field.label_tag }}<small id="{{ field.auto_id }}_helptext">Giới hạn: {{ field.help_text }}</small></div><div class="device-input-wrap">{{ field }}{{ field.errors }}</div></div>
-          {% if forloop.last %}</fieldset>{% endif %}{% endfor %}
-          <footer class="device-save-bar"><div><strong id="config-edit-state" role="status">Cấu hình đang hiển thị</strong><small>Sau khi lưu, chờ thiết bị xác nhận áp dụng.</small></div><div class="device-save-actions"><button class="button" type="reset">Hoàn tác thay đổi</button><button class="button primary" type="submit">Lưu cấu hình</button></div></footer>
+          <fieldset class="device-parameter-group">
+            <legend>Thông số thiết bị</legend>
+            {% for field in form.visible_fields %}
+              <div class="iot-field{% if field.errors %} has-error{% endif %}">
+                <div>{{ field.label_tag }}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small></div>
+                <div class="device-input-wrap">{{ field }}{{ field.errors }}</div>
+              </div>
+            {% endfor %}
+          </fieldset>
+          <footer class="device-save-bar">
+            <div><strong id="config-edit-state" role="status">Cấu hình đang hiển thị</strong><small>Sau khi lưu, chờ thiết bị xác nhận áp dụng.</small></div>
+            <div class="device-save-actions">
+              <button class="button primary" type="submit" name="action" value="save">Lưu cấu hình</button>
+              <button class="button" type="submit" name="action" value="reset" formnovalidate
+                data-confirm="Lưu bộ mặc định và gửi tới Raspberry Pi?">Khôi phục mặc định</button>
+            </div>
+          </footer>
         </form>
       </section>
       <aside class="device-config-aside">
@@ -50,7 +63,7 @@
           <div class="health-versions"><div><span>Đã lưu</span><strong>v<span data-field="desired">{{ config.desired_version }}</span></strong></div><div><span>Đã áp dụng</span><strong>v<span data-field="applied">{{ config.applied_version }}</span></strong></div><div><span>AI đang dùng</span><strong>v<span data-field="runtime">—</span></strong></div></div>
           <p class="device-help-text">Cấu hình chỉ có hiệu lực trên thiết bị sau khi Pi xác nhận. Khi mất kết nối, thay đổi sẽ chờ được gửi.</p>
         </div></section>
-        <details class="device-card device-applied"><summary>Cấu hình Pi đã xác nhận</summary><div class="device-card-body"><p class="device-help-text">Các giá trị gần nhất được thiết bị xác nhận thành công.</p><dl id="iot-applied">{% for key, value in config.applied_parameters.items %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% empty %}<dd>Chưa nhận xác nhận từ AI.</dd>{% endfor %}</dl></div></details>
+        <details class="device-card device-applied"><summary>Cấu hình Pi đã xác nhận</summary><div class="device-card-body"><p class="device-help-text">Các giá trị gần nhất được thiết bị xác nhận thành công.</p><dl id="iot-applied">{% for label, value in applied_parameters %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% empty %}<dd>Chưa có xác nhận cho bộ 6 thông số.</dd>{% endfor %}</dl></div></details>
       </aside>
     </div>
   </section>

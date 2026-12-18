@@ -34,7 +34,7 @@ Phân hệ mới cần đáp ứng bốn mục tiêu chính:
 
 Mục tiêu 1 – Cấu hình AI từ xa
 
-Quản trị viên có thể thay đổi 8 ngưỡng AI của từng Raspberry Pi mà không cần truy cập trực tiếp thiết bị.
+Quản trị viên có thể thay đổi 6 thông số AI của từng Raspberry Pi mà không cần truy cập trực tiếp thiết bị.
 
 Mục tiêu 2 – Giám sát kết nối
 
@@ -52,7 +52,7 @@ Website chỉ hiển thị cấu hình đã áp dụng sau khi chương trình A
 
 Giai đoạn triển khai này bao gồm:
 
-Quản lý cấu hình 8 ngưỡng AI.
+Quản lý cấu hình 6 thông số AI.
 
 Gửi và nhận cấu hình qua MQTT.
 
@@ -92,7 +92,7 @@ Phần MQTT Worker vẫn là một tiến trình chạy độc lập, nhưng s�
           v                    v
     Quản lý hiện tại      IoT Device Center
     - Tài xế             - Trạng thái thiết bị
-    - Phương tiện        - Cấu hình 8 ngưỡng AI
+    - Phương tiện        - Cấu hình 6 thông số AI
     - Phiên lái          - Phiên bản cấu hình
     - Vi phạm            - Heartbeat / Last Seen
           |                    |
@@ -330,101 +330,20 @@ Từ chối cấu hình.
 
 Giai đoạn đầu chỉ cần lưu những sự kiện quan trọng, không cần lưu từng heartbeat vào database.
 
-5. Quản lý 8 ngưỡng AI
+## 5. Thông số server được phép thay đổi
 
-5.1. Nhóm buồn ngủ
+| Thông số | Ý nghĩa | Mặc định | Phạm vi |
+| --- | --- | --- | --- |
+| `drowsiness_seconds` | Thời gian nhắm mắt liên tục | 2 giây | 0,5–10 giây |
+| `head_enter_deg` | Góc bắt đầu phát hiện cúi đầu (HEAD_NOD) | 13° | 11–15° |
+| `yaw_enter_deg` | Góc bắt đầu phát hiện quay đầu | 35° | 15–45° |
+| `look_away_seconds` | Thời gian quay đầu liên tục để xác nhận vi phạm | 2 giây | 0,5–15 giây |
+| `yawn_seconds` | Thời gian ngáp để xác nhận vi phạm | 2 giây | 0,5–10 giây |
+| `audio_repeat_seconds` | Khoảng cách giữa các lần lặp lại cảnh báo | 60 giây | 5–300 giây |
 
-Tham số
+Server chỉ gửi đúng sáu khóa trên, với giá trị số hữu hạn trong phạm vi. Raspberry Pi kiểm tra lại toàn bộ thông điệp, kể cả trường lạ, kiểu dữ liệu và phạm vi. Mỗi góc bắt đầu phải lớn hơn góc kết thúc hysteresis cố định tương ứng trên Pi. EAR threshold, Adaptive Baseline, Median, EMA, confidence model, preprocessing và tham số AI nội bộ do Pi quản lý cố định.
 
-Mặc định
-
-Khoảng chỉnh đề xuất
-
-DROWSY_CLOSED_SECONDS
-
-1.5 s
-
-1.0–3.0 s
-
-YAWN_MIN_SECONDS
-
-0.7 s
-
-0.5–1.5 s
-
-5.2. Nhóm mất tập trung
-
-Tham số
-
-Mặc định
-
-Khoảng chỉnh đề xuất
-
-YAW_AWAY_DEG
-
-35°
-
-25–50°
-
-PITCH_AWAY_DOWN_DEG
-
-30°
-
-20–45°
-
-LOOK_AWAY_SECONDS
-
-2.0 s
-
-1.5–4.0 s
-
-5.3. Nhóm điện thoại và vật thể
-
-Tham số
-
-Mặc định
-
-Khoảng chỉnh đề xuất
-
-OBJECT_PHONE_NEAR_SECONDS
-
-0.9 s
-
-0.6–2.0 s
-
-PHONE_INTERACTION_MIN_SECONDS
-
-1.2 s
-
-0.8–2.5 s
-
-OBJECT_CONF
-
-0.30
-
-0.25–0.60
-
-Tám ngưỡng này là tập cấu hình đã chọn dựa trên mã nguồn AI của nhóm.
-
-Các khoảng chỉnh là giới hạn thử nghiệm đề xuất. Chúng cần được kiểm chứng trên thiết bị thật, không được xem là thông số an toàn giao thông đã được xác nhận.
-
-5.4. Quy trình lưu cấu hình
-
-Khi quản trị viên nhấn Lưu:
-
-Django kiểm tra giá trị các ngưỡng.
-
-Cập nhật bản ghi AIConfig.
-
-Tăng desired_version.
-
-Đặt sync_status = pending.
-
-MQTT Worker nhận biết cấu hình mới.
-
-Worker gửi bộ 8 ngưỡng đến Raspberry Pi.
-
-Việc tăng phiên bản và lưu cấu hình cần thực hiện trong một transaction để tránh xung đột khi nhiều quản trị viên cùng chỉnh một thiết bị.
+Khi bấm **Lưu cấu hình** hoặc **Khôi phục mặc định**, Django lưu một phiên bản mới, ghi nhật ký và đặt trạng thái chờ gửi. Nếu Pi từ chối, Pi giữ bộ giá trị đang áp dụng, ghi log và gửi `rejected` cùng lý do. Pi ghi log và báo `applied` khi runtime xác nhận đã dùng bộ mới.
 
 6. Thiết kế MQTT
 
@@ -490,14 +409,12 @@ Ví dụ Django gửi đến R01:
 "device_id": "R01",
 "config_version": 4,
 "parameters": {
-"DROWSY_CLOSED_SECONDS": 2.0,
-"YAWN_MIN_SECONDS": 0.7,
-"YAW_AWAY_DEG": 35.0,
-"PITCH_AWAY_DOWN_DEG": 30.0,
-"LOOK_AWAY_SECONDS": 2.0,
-"OBJECT_PHONE_NEAR_SECONDS": 0.9,
-"PHONE_INTERACTION_MIN_SECONDS": 1.2,
-"OBJECT_CONF": 0.30
+"drowsiness_seconds": 2,
+"head_enter_deg": 13,
+"yaw_enter_deg": 35,
+"look_away_seconds": 2,
+"yawn_seconds": 2,
+"audio_repeat_seconds": 60
 }
 }
 
@@ -507,7 +424,7 @@ QoS 1.
 
 Retain = true.
 
-Gửi đầy đủ 8 ngưỡng.
+Gửi đầy đủ 6 thông số.
 
 6.4. Payload phản hồi
 
@@ -775,13 +692,7 @@ Lần heartbeat gần nhất.
 
 Khu vực 2 – Cấu hình AI
 
-Biểu mẫu chỉnh 8 ngưỡng, chia theo ba nhóm:
-
-Buồn ngủ.
-
-Mất tập trung.
-
-Điện thoại và vật thể.
+Biểu mẫu chỉnh sáu thông số trong mục 5 và có nút khôi phục mặc định.
 
 Khu vực 3 – Đồng bộ
 
@@ -889,7 +800,7 @@ Gửi ACK.
 
 Chịu trách nhiệm:
 
-Nhận bộ 8 tham số mới từ Agent.
+Nhận bộ 6 thông số mới từ Agent.
 
 Kiểm tra giới hạn.
 
@@ -939,7 +850,7 @@ Bổ sung menu Thiết bị IoT.
 
 Xây dựng trang tổng quan.
 
-Xây dựng trang cấu hình 8 ngưỡng.
+Xây dựng trang cấu hình 6 thông số.
 
 Áp dụng quyền truy cập của hệ thống quản trị hiện tại.
 
@@ -989,9 +900,9 @@ Giai đoạn E – Tích hợp AI Runtime
 
 Công việc:
 
-Pi tiếp nhận 8 ngưỡng.
+Pi tiếp nhận 6 thông số.
 
-Cập nhật trực tiếp thuật toán AI.
+Áp dụng các giá trị được phép vào runtime.
 
 Xác nhận áp dụng.
 
@@ -1171,7 +1082,7 @@ LWT, Heartbeat, Reconnect
 
 Raspberry Pi và Backend Web
 
-Cập nhật 8 ngưỡng vào AI
+Cập nhật 6 thông số vào AI
 
 Raspberry Pi / AI
 

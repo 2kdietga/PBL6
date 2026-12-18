@@ -10,7 +10,7 @@ from frontend.views import admin_required, page
 from vehicles.models import Device
 from .forms import AIConfigForm
 from .models import AIConfig, WorkerHealth
-from .protocol import PARAMETERS
+from .protocol import PARAMETERS, defaults, validate_parameters
 from .services import connection_label, save_config, worker_available
 
 
@@ -70,7 +70,9 @@ def status(request, pk=None):
     data = {'devices': rows, 'worker_available': available}
     if pk is not None:
         config = AIConfig.objects.filter(device=device).first()
-        data['applied_parameters'] = config.applied_parameters if config else {}
+        data['applied_parameters'] = {
+            key: config.applied_parameters[key] for key in PARAMETERS if key in config.applied_parameters
+        } if config else {}
         data['events'] = list(device.mqtt_events.order_by('-created_at').values('message', 'created_at')[:30])
     return JsonResponse(data)
 
@@ -81,16 +83,27 @@ def status(request, pk=None):
 def detail(request, pk):
     device = get_object_or_404(Device.objects.select_related('vehicle'), pk=pk)
     config = AIConfig.objects.filter(device=device).first() or AIConfig(device=device, desired_version=0)
+    try:
+        parameters = validate_parameters(config.parameters)
+        needs_update = False
+    except ValueError:
+        parameters = defaults()
+        needs_update = True
     form = AIConfigForm(request.POST if request.method == 'POST' else None,
-        initial={'version': config.desired_version, **config.parameters})
+        initial={'version': config.desired_version, **parameters})
     if request.method == 'POST' and form.is_valid():
+        reset = form.cleaned_data['action'] == 'reset'
         try:
-            save_config(device.pk, form.parameters(), form.cleaned_data['version'])
+            save_config(device.pk, form.parameters(), form.cleaned_data['version'], actor_id=request.user.pk, reset=reset)
         except (ValidationError, ValueError) as exc:
             form.add_error(None, exc)
         else:
-            messages.success(request, 'Đã lưu cấu hình. Chờ Raspberry Pi xác nhận áp dụng.')
+            message = 'Đã lưu cấu hình mặc định.' if reset else 'Đã lưu cấu hình.'
+            messages.success(request, f'{message} Chờ Raspberry Pi xác nhận áp dụng.')
             return redirect(reverse('frontend:iot-detail', args=[pk]) + '#configuration')
     return page(request, 'device_control/detail.html', title=f'Thiết bị · {device.device_code}',
-        device=device, config=config, form=form, events=device.mqtt_events.order_by('-created_at')[:30],
+        device=device, config=config, form=form, needs_update=needs_update,
+        applied_parameters=[(label, config.applied_parameters[key]) for key, (_, _, _, label) in PARAMETERS.items()
+                            if key in config.applied_parameters],
+        events=device.mqtt_events.order_by('-created_at')[:30],
         parameter_labels={key: spec[3] for key, spec in PARAMETERS.items()})

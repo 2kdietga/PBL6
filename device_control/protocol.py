@@ -1,15 +1,12 @@
-import math
 import re
 
 PARAMETERS = {
-    'DROWSY_CLOSED_SECONDS': (1.5, 1.0, 3.0, 'Nhắm mắt (giây)'),
-    'YAWN_MIN_SECONDS': (0.7, 0.5, 1.5, 'Ngáp (giây)'),
-    'YAW_AWAY_DEG': (35.0, 25.0, 50.0, 'Quay đầu (độ)'),
-    'PITCH_AWAY_DOWN_DEG': (30.0, 20.0, 45.0, 'Cúi đầu (độ)'),
-    'LOOK_AWAY_SECONDS': (2.0, 1.5, 4.0, 'Nhìn ra ngoài (giây)'),
-    'OBJECT_PHONE_NEAR_SECONDS': (0.9, 0.6, 2.0, 'Điện thoại ở gần (giây)'),
-    'PHONE_INTERACTION_MIN_SECONDS': (1.2, 0.8, 2.5, 'Tương tác điện thoại (giây)'),
-    'OBJECT_CONF': (0.30, 0.25, 0.60, 'Độ tin cậy vật thể'),
+    'drowsiness_seconds': (2, 0.5, 10, 'Thời gian nhắm mắt liên tục (giây)'),
+    'yawn_seconds': (2, 0.5, 10, 'Thời gian ngáp (giây)'),
+    'head_enter_deg': (13, 11, 15, 'Góc bắt đầu phát hiện cúi đầu (°)'),
+    'yaw_enter_deg': (35, 15, 45, 'Góc bắt đầu phát hiện quay đầu (°)'),
+    'look_away_seconds': (2, 0.5, 15, 'Thời gian quay đầu liên tục (giây)'),
+    'audio_repeat_seconds': (60, 5, 300, 'Khoảng cách giữa các lần cảnh báo (giây)'),
 }
 
 
@@ -19,9 +16,9 @@ def defaults():
 
 def validate_parameters(values):
     if not isinstance(values, dict) or set(values) != set(PARAMETERS):
-        raise ValueError('Cần đủ đúng 8 ngưỡng AI.')
+        raise ValueError('Cấu hình phải có đúng 6 thông số được phép.')
     for key, value in values.items():
-        if type(value) not in (int, float) or not math.isfinite(value) or not PARAMETERS[key][1] <= value <= PARAMETERS[key][2]:
+        if type(value) not in (int, float) or not PARAMETERS[key][1] <= value <= PARAMETERS[key][2]:
             raise ValueError(f'{key}: giá trị ngoài giới hạn.')
     return values
 

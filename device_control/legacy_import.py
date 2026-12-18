@@ -12,6 +12,9 @@ def import_configs(records, apply=False):
         code, version, parameters = record['code'], record['version'], record['parameters']
         if not valid_device_code(code) or not valid_version(version) or version < 1:
             raise CommandError('Legacy record has an invalid MQTT device code/version.')
+        version += 1
+        if not valid_version(version):
+            raise CommandError(f'{code}: cannot issue a newer configuration version.')
         try:
             validate_parameters(parameters)
         except ValueError as exc:

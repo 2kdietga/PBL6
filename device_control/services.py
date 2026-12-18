@@ -8,7 +8,7 @@ from .protocol import validate_parameters, valid_device_code, valid_version
 
 
 @transaction.atomic
-def save_config(device_id, parameters, expected_version):
+def save_config(device_id, parameters, expected_version, *, actor_id=None, reset=False):
     validate_parameters(parameters)
     device = Device.objects.select_for_update().get(pk=device_id)
     if not valid_device_code(device.device_code):
@@ -25,7 +25,10 @@ def save_config(device_id, parameters, expected_version):
     config.sync_status = 'pending'
     config.last_error = ''
     config.save()
-    DeviceEvent.objects.create(device=device, message=f'Đã lưu cấu hình v{config.desired_version}')
+    action = 'Khôi phục mặc định' if reset else 'Lưu cấu hình'
+    actor = f' · tài khoản #{actor_id}' if actor_id is not None else ''
+    snapshot = json.dumps(parameters, separators=(',', ':'), allow_nan=False)
+    DeviceEvent.objects.create(device=device, message=f'{action} v{config.desired_version}{actor} · {snapshot}')
     return config
 
 
@@ -59,6 +62,10 @@ def handle_message(topic, raw, retained=False):
             return False
         if result == 'rejected' and config.sync_status == 'rejected':
             return False
+        try:
+            validate_parameters(config.parameters)
+        except ValueError:
+            return False
         config.sync_status = result
         config.last_error = str(payload.get('reason', 'Pi từ chối cấu hình'))[:512] if result == 'rejected' else ''
         if result == 'applied':
@@ -66,7 +73,10 @@ def handle_message(topic, raw, retained=False):
             config.applied_parameters = config.parameters.copy()
             config.applied_at = now
         config.save()
-        DeviceEvent.objects.create(device=device, message=f'v{version}: {result}')
+        event = f'v{version}: {result}'
+        if config.last_error:
+            event += f' · {config.last_error}'
+        DeviceEvent.objects.create(device=device, message=event[:512])
         return True
     if suffix == 'heartbeat':
         if retained or type(payload.get('ai_running')) is not bool or not valid_version(payload.get('config_version')):

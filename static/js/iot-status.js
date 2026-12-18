@@ -73,7 +73,7 @@
           applied.append(term, description);
         }
         if (!applied.children.length) {
-          const empty = document.createElement('dd'); empty.textContent = 'Chưa nhận xác nhận từ AI.'; applied.append(empty);
+          const empty = document.createElement('dd'); empty.textContent = 'Chưa có xác nhận cho bộ 6 thông số.'; applied.append(empty);
         }
       }
       const events = document.getElementById('iot-events');

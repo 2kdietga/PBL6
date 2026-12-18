@@ -10,7 +10,7 @@ OTA ứng dụng dùng thêm topic thông báo riêng; xem [ota_updates.md](ota_
 ## Phần đã có trong repository
 
 - Menu **Thiết bị** (`/devices/`), dùng quyền ADMIN/superuser hiện tại.
-- Tám ngưỡng và giới hạn theo `mqtt.md`; bộ ngưỡng lưu trong JSONField để dùng chung kiểm tra và payload. Snapshot đã áp dụng được lưu riêng.
+- Sáu thông số và giới hạn theo [hợp đồng MQTT](mqtt.md). Trang chi tiết thiết bị có nút **Khôi phục mặc định**, tạo phiên bản mới để Pi xác nhận. Snapshot đã áp dụng được lưu riêng.
 - Phiên bản tăng trong transaction, khóa thiết bị, từ chối form mở từ phiên bản cũ.
 - Worker riêng: TLS xác thực chứng chỉ, Paho callback API v2, reconnect 1–30 giây, keepalive 30 giây.
 - Desired QoS 1/retained; trạng thái sent chỉ sau PUBACK. Pending/sent được thử lại sau mất ACK; khi worker reconnect, gửi lại cấu hình hiện hành để khôi phục retained trên broker.
@@ -46,7 +46,7 @@ python manage.py runserver
 python manage.py mqtt_worker
 ```
 
-Render: chỉ cần một Web Service với start command `bash start.sh`. Script chạy migration rồi dùng `run_services.py` quản lý Gunicorn và MQTT worker như hai process riêng. Thêm các biến MQTT vào Environment của Web Service; `RUN_MQTT=true` là mặc định. Worker thoát sẽ được thử khởi động lại sau 5 giây, kể cả khi đang chờ khóa worker cũ trong rolling deploy. Khi web thoát thì cả service dừng; SIGTERM dừng cả hai process. Giữ một instance. Service ngủ thì MQTT tạm ngừng theo.
+Render: chỉ cần một Web Service với start command `bash start.sh`. Script chạy migration rồi dùng `run_services.py` quản lý Uvicorn và các worker. Thêm các biến MQTT vào Environment của Web Service; `RUN_MQTT=true` là mặc định. Worker thoát sẽ được thử khởi động lại sau 5 giây, kể cả khi đang chờ khóa worker cũ trong rolling deploy. Khi web thoát thì cả service dừng; SIGTERM dừng cả hai process. Giữ một instance. Service ngủ thì MQTT tạm ngừng theo.
 
 Nếu muốn dùng Background Worker riêng: đặt `RUN_MQTT=false` trên web, dùng `bash start-mqtt.sh` cho worker với cùng database và biến MQTT. Chỉ chọn một trong hai cách. Local vẫn dùng hai terminal `runserver` và `mqtt_worker` như trên. Không chạy MQTT trong AppConfig.ready hay thread của Gunicorn. Client ID phải khác Pi; UI hết hạn sức khỏe sau 15 giây.
 
@@ -56,10 +56,10 @@ Migration chỉ thêm bảng mới trong schema hiện tại. Đã có lệnh ch
 
 ```sh
 python manage.py import_legacy_mqtt          # kiểm tra và xem trước
-python manage.py import_legacy_mqtt --apply  # chuyển ngưỡng + desired_version
+python manage.py import_legacy_mqtt --apply  # chuyển thông số sang phiên bản mới
 ```
 
-Lệnh ghép theo device_id → device_code, chỉ dùng thiết bị đã có trong SaveLife, không ghi đè cấu hình mới, không xóa/sửa schema cũ. Nếu thiếu thiết bị hoặc ngưỡng không hợp lệ thì rollback toàn bộ. Phiên bản mong muốn được giữ nguyên để không lùi phiên bản trên Pi; trạng thái chuyển về pending và yêu cầu ACK mới, không sao chép trạng thái applied không có bằng chứng runtime. Dừng worker web cũ trước khi chuyển quyền điều khiển sang worker mới.
+Lệnh ghép theo device_id → device_code, chỉ dùng thiết bị đã có trong SaveLife, không ghi đè cấu hình mới, không xóa/sửa schema cũ. Nếu thiếu thiết bị hoặc ngưỡng không hợp lệ thì rollback toàn bộ. Lệnh giữ bốn giá trị tương đương (nhắm mắt, ngáp, quay đầu, thời gian quay đầu), dùng mặc định cho góc cúi đầu và khoảng lặp cảnh báo, rồi tăng phiên bản nguồn thêm một để Pi có thể phân biệt payload mới. Bản ghi nhập chờ ACK mới. Dừng worker web cũ trước khi chuyển quyền điều khiển sang worker mới.
 
 ## EMQX authentication / ACL
 
@@ -81,11 +81,15 @@ Mã AI thực tế chưa có trong workspace. Server đã sẵn sàng theo paylo
 1. Khởi động AI bằng `applied_config.json` đã được kiểm tra; không đợi mạng.
 2. Kết nối TLS với client ID và tài khoản riêng. Đăng ký LWT offline QoS 1 retained trước connect; reconnect 1–30 giây.
 3. Subscribe desired sau mỗi connect; publish online QoS 1 retained. Heartbeat mỗi 15 giây, QoS 0, không retained, báo sức khỏe runtime thực tế.
-4. Kiểm tra đúng device_id, version nguyên dương và đủ tám ngưỡng hữu hạn trong giới hạn. Bỏ phiên bản nhỏ hơn bản đã áp dụng. Cùng version nhưng khác tham số phải từ chối.
+4. Kiểm tra đúng device_id, version nguyên dương và đúng sáu thông số số học hữu hạn trong phạm vi. Góc bắt đầu cúi đầu và quay đầu phải lớn hơn góc kết thúc hysteresis cố định tương ứng trên Pi. Bỏ phiên bản nhỏ hơn bản đã áp dụng. Cùng version nhưng khác tham số phải từ chối.
 5. Ghi desired JSON bằng file tạm + fsync + atomic replace. Đưa cấu hình vào runtime tại ranh giới frame; cập nhật các đối tượng đã cache ngưỡng và trạng thái đếm thời gian liên quan.
-6. Chỉ khi runtime xác nhận đang sử dụng cấu hình mới mới lưu applied JSON bền vững rồi gửi ACK applied. Không ACK chỉ vì nhận hoặc ghi JSON. Nếu lỗi, giữ/khôi phục cấu hình đang hoạt động và gửi rejected kèm reason.
+6. Chỉ khi runtime xác nhận đang sử dụng cấu hình mới mới lưu applied JSON bền vững rồi gửi ACK applied. Không ACK chỉ vì nhận hoặc ghi JSON. Ghi log cho cả hai kết quả. Nếu lỗi, giữ bộ đang hoạt động và gửi rejected kèm reason.
 7. Khi nhận lại version đã áp dụng, gửi lại ACK nếu runtime thật sự còn dùng version đó. Khi reconnect gửi lại ACK của runtime; không giả định file trên đĩa chứng minh AI đang chạy.
 8. Dừng bình thường: publish offline và chờ PUBACK trước disconnect. Dùng systemd tự restart agent/runtime sau crash và reboot.
+
+## Chuyển từ định dạng cũ
+
+Cập nhật agent Pi để kiểm tra allowlist mới trước khi gửi cấu hình từ web. Server giữ số phiên bản và lịch sử của các bản ghi hiện có. Với thiết bị còn dùng định dạng cũ, mở chi tiết rồi lưu bộ sáu thông số hoặc bấm **Khôi phục mặc định**. MQTT Worker gửi phiên bản mới để thay thông điệp retained trước đó. Pi cần từ chối payload định dạng cũ còn lưu trên broker sau khi nâng cấp.
 
 ## Nghiệm thu
 
