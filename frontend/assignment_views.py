@@ -13,9 +13,9 @@ from .views import admin_required, display_date, page
 def listing(request):
     now = timezone.now()
     filters = {
-        'active': Q(start_at__lte=now) & (Q(end_at__isnull=True) | Q(end_at__gt=now)),
-        'upcoming': Q(start_at__gt=now),
-        'ended': Q(end_at__lte=now),
+        'active': Q(start_at__lte=now, cancelled_at__isnull=True) & (Q(end_at__isnull=True) | Q(end_at__gt=now)),
+        'upcoming': Q(start_at__gt=now, cancelled_at__isnull=True),
+        'ended': Q(end_at__lte=now) | Q(cancelled_at__isnull=False),
         'all': Q(),
     }
     state = request.GET.get('status', 'active')
@@ -45,6 +45,7 @@ def listing(request):
         code = 'ended' if obj.end_at and obj.end_at <= now else 'upcoming' if obj.start_at > now else 'active'
         result.append({'cells': [obj.driver.full_name, obj.vehicle.license_plate, display_date(obj.start_at),
             display_date(obj.end_at) if obj.end_at else 'Không thời hạn',
+            status_badge('CANCELLED', 'Đã hủy') if obj.cancelled_at else
             status_badge({'active': 'ACTIVE', 'upcoming': 'PENDING', 'ended': 'ENDED'}[code], labels[code])],
             'url': reverse('frontend:edit', args=['assignments', obj.pk])})
     params = request.GET.copy()

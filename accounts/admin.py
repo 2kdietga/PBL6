@@ -2,6 +2,8 @@ from django.contrib import admin
 from django.utils.html import format_html_join
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.forms import UserChangeForm, AdminUserCreationForm
+from django.db import transaction
+from vehicles.assignment_services import revoke_driver_assignments
 from .models import User, DriverProfile, DriverLicense, FaceProfile
 
 
@@ -25,6 +27,19 @@ class UserAdmin(DjangoUserAdmin):
     add_fieldsets = DjangoUserAdmin.add_fieldsets + (('Thông tin', {'fields': ('email', 'role')}),)
     list_display = DjangoUserAdmin.list_display + ('role',)
     list_filter = DjangoUserAdmin.list_filter + ('role',)
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        driver = None
+        if change:
+            current = User.objects.select_for_update().get(pk=obj.pk)
+            if 'is_active' not in form.changed_data:
+                obj.is_active = current.is_active
+            elif not obj.is_active:
+                driver = DriverProfile.objects.select_for_update().filter(user=obj).first()
+        super().save_model(request, obj, form, change)
+        if driver:
+            revoke_driver_assignments(driver, request.user)
 
 
 @admin.register(DriverProfile)

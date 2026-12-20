@@ -48,14 +48,15 @@ class ShiftForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         assignments = DriverVehicleAssignment.objects.select_related('driver', 'vehicle')
+        available = Q(cancelled_at__isnull=True) & (Q(end_at__isnull=True) | Q(end_at__gt=timezone.now()))
         self.fields['second_assignment'].queryset = assignments.filter(
-            Q(end_at__isnull=True) | Q(end_at__gt=timezone.now()) | Q(pk=self.instance.second_assignment_id)
+            available | Q(pk=self.instance.second_assignment_id)
         ).order_by('driver__full_name', 'start_at', 'pk')
         if self.instance.pk:
             # Keep the historical assignment visible when inspecting an existing shift.
             assignments = assignments.filter(pk=self.instance.assignment_id)
         else:
-            assignments = assignments.filter(Q(end_at__isnull=True) | Q(end_at__gt=timezone.now()))
+            assignments = assignments.filter(available)
         self.fields['assignment'].queryset = assignments.order_by('driver__full_name', 'start_at', 'pk')
         self.order_fields(('vehicle', 'assignment', 'second_assignment', 'start_at', 'end_at',
                            'early_minutes', 'grace_minutes', 'note', 'reason', 'version'))

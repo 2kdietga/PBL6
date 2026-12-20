@@ -172,7 +172,7 @@ class DrivingShift(models.Model):
                 raise ValidationError('Cần chọn hai tài xế khác nhau.')
             assignments.append(second)
         for member in assignments:
-            if self.start_at < member.start_at or (member.end_at and self.end_at > member.end_at):
+            if member.cancelled_at or self.start_at < member.start_at or (member.end_at and self.end_at > member.end_at):
                 raise ValidationError('Ca phải nằm trong thời gian phân công xe của từng tài xế.')
         conflicts = type(self).objects.overlapping(self.start_at, self.end_at).exclude(pk=self.pk)
         if self.replaces_id:

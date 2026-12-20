@@ -86,7 +86,7 @@ def start_session(original_device, matched_driver):
         deny_driver(reason, error)
     now = timezone.now()
     assignments = list(DriverVehicleAssignment.objects.select_for_update().filter(
-        driver=driver, vehicle=device.vehicle, start_at__lte=now,
+        driver=driver, vehicle=device.vehicle, start_at__lte=now, cancelled_at__isnull=True,
     ).filter(Q(end_at__isnull=True) | Q(end_at__gt=now)).order_by('pk')[:2])
     if not assignments:
         raise DeviceAPIError('NO_ACTIVE_ASSIGNMENT', 'Tài xế chưa được phân công xe tại thời điểm này.', 403, 'CONTACT_ADMIN')

@@ -33,14 +33,16 @@ class DeviceAdmin(admin.ModelAdmin):
 
 @admin.register(DriverVehicleAssignment)
 class DriverVehicleAssignmentAdmin(admin.ModelAdmin):
-    list_display = ('id', 'driver', 'vehicle', 'start_at', 'end_at')
+    list_display = ('id', 'driver', 'vehicle', 'start_at', 'end_at', 'cancelled_at')
     search_fields = ('driver__full_name', 'vehicle__license_plate')
     autocomplete_fields = ('driver', 'vehicle')
-    readonly_fields = ('created_at', 'updated_at')
+    readonly_fields = ('created_at', 'updated_at', 'cancelled_at')
     list_select_related = ('driver', 'vehicle')
 
     def get_readonly_fields(self, request, obj=None):
         fields = super().get_readonly_fields(request, obj)
+        if obj and obj.cancelled_at:
+            return fields + ('driver', 'vehicle', 'start_at', 'end_at')
         if obj and obj.driving_sessions.exists():
             return fields + ('driver', 'vehicle', 'start_at')
         return fields

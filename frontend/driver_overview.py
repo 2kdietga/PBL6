@@ -31,9 +31,9 @@ def driver_overview(driver, period='all', now=None):
     violation_stats['total'] = sum(counts.values())
     confirmed = violations.filter(status='APPROVED')
     assignments = DriverVehicleAssignment.objects.filter(driver=driver).select_related('vehicle__vehicle_type')
-    current = assignments.filter(start_at__lte=now).filter(Q(end_at__isnull=True) | Q(end_at__gt=now))
+    current = assignments.filter(start_at__lte=now, cancelled_at__isnull=True).filter(Q(end_at__isnull=True) | Q(end_at__gt=now))
     assignment_counts = assignments.aggregate(total=Count('pk'), vehicles=Count('vehicle_id', distinct=True),
-        upcoming=Count('pk', filter=Q(start_at__gt=now)))
+        upcoming=Count('pk', filter=Q(start_at__gt=now, cancelled_at__isnull=True)))
     appeals = Appeal.objects.filter(violation__in=violations, deleted_at__isnull=True)
     appeal_counts = dict(appeals.values('status').annotate(total=Count('pk')).values_list('status', 'total'))
     observations = []

@@ -76,6 +76,8 @@ Khi thu hồi/xóa thiết bị: thu hồi tài khoản broker và xóa retained
 
 ## Hợp đồng phía Raspberry Pi
 
+Tài liệu bàn giao cho nhóm Pi có topic, JSON mẫu, bảng thông số và quy tắc phản hồi. [Raspberry Pi nhận cấu hình AI](raspberry_pi_config.md)
+
 Mã AI thực tế chưa có trong workspace. Server đã sẵn sàng theo payload của `mqtt.md`; tích hợp Pi cần:
 
 1. Khởi động AI bằng `applied_config.json` đã được kiểm tra; không đợi mạng.

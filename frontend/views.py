@@ -21,6 +21,7 @@ from accounts.media_services import MediaError
 from accounts.profile_services import save_profile, save_license
 from accounts.concurrency import revision, require_revision
 from driving.models import DrivingSession
+from vehicles.assignment_services import revoke_driver_assignments
 from vehicles.models import Vehicle, VehicleType, DriverVehicleAssignment, Device
 from violations.models import Violation, ViolationType
 from violations.forms import ViolationTypeForm
@@ -122,7 +123,9 @@ def scoped(request, model):
     if is_admin(request.user): return rows
     if model is Vehicle:
         now = timezone.now()
-        return rows.filter(Q(driver_assignments__end_at__isnull=True) | Q(driver_assignments__end_at__gt=now), driver_assignments__driver__user=request.user, driver_assignments__start_at__lte=now).distinct()
+        return rows.filter(Q(driver_assignments__end_at__isnull=True) | Q(driver_assignments__end_at__gt=now),
+                           driver_assignments__driver__user=request.user, driver_assignments__start_at__lte=now,
+                           driver_assignments__cancelled_at__isnull=True).distinct()
     if model is DrivingSession: return rows.filter(assignment__driver__user=request.user)
     raise PermissionDenied
 
@@ -213,16 +216,23 @@ def edit(request, key, pk=None):
             # Serialize validation and writes for the same driver.
             list(DriverProfile.objects.select_for_update().filter(pk__in=driver_ids).order_by('pk'))
         obj = get_object_or_404(model.objects.select_for_update(), pk=pk) if pk else None
+        cancelled_assignment = key == 'assignments' and obj and obj.cancelled_at
         form = form_class(request.POST or None, instance=obj)
-        if request.method == 'POST' and form.is_valid():
+        if cancelled_assignment:
+            for field in form.fields.values():
+                field.disabled = True
+        elif request.method == 'POST' and form.is_valid():
             form.save()
             messages.success(request, 'Đã lưu dữ liệu.')
             return redirect('frontend:' + key)
     now = timezone.now()
-    can_end = bool(key == 'assignments' and obj and obj.start_at < now and (obj.end_at is None or obj.end_at > now))
+    can_end = bool(key == 'assignments' and obj and not cancelled_assignment
+                   and obj.start_at < now and (obj.end_at is None or obj.end_at > now))
     return page(request, 'device_control/form.html' if key == 'devices' else 'form.html', title=('Cập nhật · ' if pk else 'Thêm · ') + title, form=form,
                 key_device=obj if key == 'devices' else None, key_version=revision(obj) if key == 'devices' else None,
-                end_assignment=obj if can_end else None, back_url=reverse('frontend:' + key))
+                end_assignment=obj if can_end else None, back_url=reverse('frontend:' + key),
+                read_only=cancelled_assignment, status='Đã hủy' if cancelled_assignment else '',
+                status_code='CANCELLED' if cancelled_assignment else '')
 
 
 @never_cache
@@ -261,7 +271,7 @@ def end_assignment(request, pk):
     with transaction.atomic():
         assignment = get_object_or_404(DriverVehicleAssignment.objects.select_for_update(), pk=pk)
         now = timezone.now()
-        if assignment.end_at is not None and assignment.end_at <= now:
+        if assignment.cancelled_at or (assignment.end_at is not None and assignment.end_at <= now):
             messages.info(request, 'Phân công này đã kết thúc.')
         elif assignment.start_at >= now:
             messages.error(request, 'Phân công chưa bắt đầu, không thể kết thúc ngay.')
@@ -423,6 +433,8 @@ def driver_action(request, pk):
             if user.pk == request.user.pk or is_admin(user): raise PermissionDenied
             user.is_active = action == 'enable'
             user.save(update_fields=['is_active'])
+            if not user.is_active:
+                revoke_driver_assignments(driver, request.user)
         elif action in ('face-approve', 'face-reject', 'face-redo'):
             face = target
             if action == 'face-redo' and face.approval_status != 'APPROVED':
@@ -450,5 +462,8 @@ def driver_action(request, pk):
             obj.status = 'ACTIVE' if action == 'license-approve' else 'REJECTED'
             obj.save(update_fields=['status', 'updated_at'])
         else: raise PermissionDenied
-    messages.success(request, 'Đã cập nhật trạng thái.')
+    if action == 'disable':
+        messages.success(request, 'Đã vô hiệu hóa tài khoản và thu hồi phân công xe của tài xế.')
+    else:
+        messages.success(request, 'Đã cập nhật trạng thái.')
     return redirect(reverse('frontend:driver-detail', args=[pk]) + '?tab=profile')

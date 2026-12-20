@@ -187,7 +187,9 @@ class DriverVehicleAssignment(models.Model):
         if old and (old.driver_id, old.vehicle_id, old.start_at) == (self.driver_id, self.vehicle_id, self.start_at):
             if self.end_at == old.end_at or (self.end_at and (old.end_at is None or self.end_at <= old.end_at)):
                 return
-        overlaps = type(self).objects.filter(driver_id=self.driver_id, vehicle_id=self.vehicle_id).exclude(pk=self.pk)
+        overlaps = type(self).objects.filter(
+            driver_id=self.driver_id, vehicle_id=self.vehicle_id, cancelled_at__isnull=True,
+        ).exclude(pk=self.pk)
         overlaps = overlaps.filter(models.Q(end_at__isnull=True) | models.Q(end_at__gt=self.start_at))
         if self.end_at:
             overlaps = overlaps.filter(start_at__lt=self.end_at)
@@ -212,6 +214,8 @@ class DriverVehicleAssignment(models.Model):
         null=True,
         blank=True,
     )
+
+    cancelled_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     created_at = models.DateTimeField(
         auto_now_add=True,
