@@ -15,7 +15,7 @@ AI phát hiện → Pi tạo MP4 → Pi upload Cloudinary → Pi POST JSON Djang
 ## 1. Upload trên Pi
 
 - Tạo `event_id` UUID một lần, giữ nguyên khi retry.
-- MP4/H.264, tối đa 20 MiB và 30 giây; clip phải chứa thời điểm phát hiện.
+- MP4/H.264, tối đa 20 MiB.
 - Public ID được Pi tự tính, không cần hỏi server:
   `savelife/violation-videos/<DEVICE_CODE>/<event_id>`.
 - SDK: `resource_type='video'`, `overwrite=False`, `allowed_formats=['mp4']`.
@@ -59,16 +59,16 @@ Body tối đa 8 KiB, đúng sáu trường cấp ngoài:
 - `confidence`: JSON number hữu hạn trong [0,1].
 - `violation_code`: mã loại vi phạm đã được tạo trong database.
 - Django gán mức độ theo mã loại. Khi quản trị viên đổi loại lúc duyệt, Django cập nhật mức độ theo loại mới.
-- Timestamp ISO 8601 có múi giờ. Clip chứa `detected_at`, dài tối đa 30 giây.
-- Sự kiện mới không cũ quá 24 giờ, không nhanh hơn server quá 3 phút; cho phép
-  lệch tối đa 3 phút trước/sau phiên lái. Phiên đã kết thúc vẫn nhận trong khoảng này.
+- Gửi `detected_at`, `started_at` và `ended_at` dạng ISO 8601 có múi giờ để lưu
+  vào lịch sử. Pi có thể gửi sự kiện sau khi phiên lái đã kết thúc hoặc sau khi
+  có mạng trở lại. API vẫn đối chiếu phiên với thiết bị và xe.
 - `delivery_type` có thể bỏ qua, mặc định `upload`.
 - Không gửi URL video tùy ý, file ảnh, file video, driver_id, vehicle_id hoặc trạng thái duyệt.
 
 Django đọc asset bằng Cloudinary Admin API, kiểm tra public ID, delivery type,
-MP4/H.264, thời lượng, dung lượng và URL HTTPS. Thời lượng thực tế được lệch tối
-đa 2 giây so với metadata clip. Chỉ khi hợp lệ mới tạo Violation, Evidence VIDEO
-và VideoUpload ready trong cùng transaction. Video không đi qua Django.
+MP4/H.264, dung lượng và URL HTTPS. Django lưu thời lượng thực tế dương do
+Cloudinary trả về. Chỉ khi asset hợp lệ mới tạo Violation, Evidence VIDEO và
+VideoUpload ready trong cùng transaction. Video không đi qua Django.
 
 | Mức độ | Mã loại |
 |---|---|
@@ -91,7 +91,7 @@ Giữ envelope thiết bị `ok/code/message/request_id/server_time/action/retry
 | 409 | EVENT_CONFLICT | Không đổi clip, confidence, phiên hoặc thời điểm của event đã nhận |
 | 413 | PAYLOAD_TOO_LARGE | JSON vượt 8 KiB |
 | 415 | JSON_REQUIRED | Đổi multipart/ảnh sang JSON video |
-| 422 | INVALID_EVENT_TIME / UNKNOWN_VIOLATION_CODE / VIDEO_REJECTED | Giữ job lỗi để kiểm tra |
+| 422 | UNKNOWN_VIOLATION_CODE / VIDEO_REJECTED | Giữ job lỗi để kiểm tra |
 | 503 | STORAGE_UNAVAILABLE / DATABASE_UNAVAILABLE | Giữ job và retry theo backoff |
 
 `data` thành công:

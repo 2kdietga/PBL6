@@ -10,7 +10,7 @@ Pi và Django dùng cùng tài khoản Cloudinary: `CLOUDINARY_CLOUD_NAME`,
 `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. Pi gọi Django bằng `DEVICE_API_KEY`.
 Không gửi khóa Cloudinary trong JSON sự kiện hoặc đưa vào trang web.
 
-- MP4/H.264, tối đa 20 MiB và 30 giây.
+- MP4/H.264, tối đa 20 MiB.
 - Public ID: `savelife/violation-videos/<DEVICE_CODE>/<event_id>`.
 - `resource_type=video`, `type=upload` hoặc `authenticated`, `overwrite=false`.
 - Upload xong mới báo sự kiện; không có bước xin quyền upload từ Django.

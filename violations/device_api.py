@@ -2,7 +2,6 @@
 import json
 import logging
 import math
-from datetime import timedelta
 from uuid import UUID
 
 from django.db import DatabaseError, transaction
@@ -16,7 +15,6 @@ from driving.session_services import locked_device
 from .models import Evidence, Violation, ViolationType, VideoUpload
 from .video_api import parse_video, verify_video
 
-EVENT_CLOCK_SKEW = timedelta(minutes=3)
 MAX_EVENT_BYTES = 8192
 FIELDS = {'event_id', 'session_id', 'violation_code', 'detected_at', 'confidence', 'video'}
 logger = logging.getLogger(__name__)
@@ -31,20 +29,11 @@ def event_response(request, violation, *, created=False):
               'video_state': upload.state})
 
 
-def check_session(device, session_id, detected_at, *, lock=False, request_id=None):
+def get_device_session(device, session_id, *, lock=False):
     rows = DrivingSession.objects.select_for_update() if lock else DrivingSession.objects
     session = rows.filter(pk=session_id, source_device=device, vehicle_id=device.vehicle_id).first()
     if session is None:
         raise DeviceAPIError('SESSION_NOT_FOUND', 'Không tìm thấy phiên lái của thiết bị.', 404)
-    now = timezone.now()
-    age = (now - detected_at).total_seconds()
-    if (age < -EVENT_CLOCK_SKEW.total_seconds() or age > 24 * 3600
-            or detected_at < session.started_at - EVENT_CLOCK_SKEW
-            or (session.ended_at is not None and detected_at > session.ended_at + EVENT_CLOCK_SKEW)):
-        logger.warning('Violation rejected: code=INVALID_EVENT_TIME request_id=%s device_id=%s session_id=%s',
-                       request_id, device.pk, session_id)
-        raise DeviceAPIError('INVALID_EVENT_TIME',
-            'Thời điểm vi phạm được lệch tối đa 3 phút trước/sau phiên và so với giờ server; không cũ quá 24 giờ.', 422)
     return session
 
 
@@ -80,7 +69,7 @@ def read_payload(request):
         raise DeviceAPIError('INVALID_PAYLOAD', 'Gửi event_id, session_id, violation_code, detected_at, confidence và video.')
 
 
-def matching_retry(violation, data, video, session_id, detected_at, confidence):
+def matching_retry(violation, video, session_id, detected_at, confidence):
     upload = getattr(violation, 'video_upload', None)
     # An admin can reclassify violation_type during review. A delivery retry must
     # preserve that decision rather than reject or overwrite it.
@@ -113,12 +102,12 @@ def process_event(request, data):
     existing = Violation.objects.select_related('violation_type', 'video_upload__evidence').filter(
         source_device=request.device, event_id=event_id).first()
     if existing is None:
-        check_session(request.device, session_id, detected_at, request_id=request.device_request_id)
-    video = parse_video(data['video'], request.device, event_id, detected_at)
-    if existing and matching_retry(existing, data, video, session_id, detected_at, confidence):
+        get_device_session(request.device, session_id)
+    video = parse_video(data['video'], request.device, event_id)
+    if existing and matching_retry(existing, video, session_id, detected_at, confidence):
         return event_response(request, existing)
     if existing is not None:
-        check_session(request.device, session_id, detected_at, request_id=request.device_request_id)
+        get_device_session(request.device, session_id)
     kind = ViolationType.objects.filter(code=data['violation_code']).first()
     if kind is None:
         raise DeviceAPIError('UNKNOWN_VIOLATION_CODE', 'Mã loại vi phạm chưa được khai báo.', 422)
@@ -126,10 +115,10 @@ def process_event(request, data):
     # Network verification finishes before database locks. A retry never deletes an asset.
     with transaction.atomic():
         device = locked_device(request.device, require_ready=False)
-        session = check_session(device, session_id, detected_at, lock=True, request_id=request.device_request_id)
+        session = get_device_session(device, session_id, lock=True)
         violation = Violation.objects.select_related('violation_type', 'video_upload__evidence').filter(
             source_device=device, event_id=event_id).first()
-        if violation and matching_retry(violation, data, video, session_id, detected_at, confidence):
+        if violation and matching_retry(violation, video, session_id, detected_at, confidence):
             return event_response(request, violation)
         created = violation is None
         if created:

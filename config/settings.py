@@ -199,7 +199,6 @@ OTA_ROOT = Path(os.getenv('OTA_ROOT', str(BASE_DIR / '.runtime' / 'ota')))
 OTA_MAX_BYTES = 25 * 1024 * 1024
 
 VIDEO_MAX_BYTES = 20 * 1024 * 1024
-VIDEO_MAX_SECONDS = 30
 
 AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = 'frontend:login'

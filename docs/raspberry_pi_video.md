@@ -44,7 +44,7 @@ thật; không mặc định mọi model Pi đều có encoder phần cứng ph�
 2. Bộ đệm giữ H.264 nén đủ ít nhất 5 giây trước sự kiện cộng khoảng keyframe.
 3. Tại T, AI tạo `event_id` UUID một lần; giữ metadata sự kiện.
 4. Tạo clip khoảng T−5 đến T+10, bắt đầu từ keyframe, có header H.264, MP4 đã
-   đóng hoàn chỉnh. Pi mới bật có thể tạo clip ngắn hơn nếu vẫn chứa T.
+   đóng hoàn chỉnh. Pi mới bật có thể tạo clip ngắn hơn theo số hình có sẵn.
 5. Lưu job vào outbox bền vững rồi upload ở worker riêng. Mạng chậm không được
    chặn AI, recorder hoặc cảnh báo tại chỗ.
 6. Pi tự tính public ID `savelife/violation-videos/<DEVICE_CODE>/<event_id>` và
@@ -53,8 +53,8 @@ thật; không mặc định mọi model Pi đều có encoder phần cứng ph�
    [violation_api.md](violation_api.md).
 8. Chỉ đánh dấu DONE khi nhận `VIOLATION_RECORDED` hoặc `EVENT_ALREADY_RECORDED`.
 
-MP4/H.264 tối đa 20 MiB, 30 giây; timestamp clip là thời gian thực tế, không
-mặc định luôn đúng T−5/T+10. Nhiều sự kiện dùng chung encoder/bộ đệm nhưng có
+MP4/H.264 tối đa 20 MiB. Ghi timestamp clip theo thời gian thực tế. Nhiều sự
+kiện dùng chung encoder/bộ đệm nhưng có
 event ID, clip và metadata riêng. Ghi bằng chứng theo hoạt động giám sát của Pi.
 
 Ví dụ helper `examples/raspberry_pi/video_client.py`:
@@ -89,8 +89,8 @@ public ID; lưu UPLOADED bền vững rồi gọi `client.report(event, started_
 
 Helper không thay thế outbox: dùng SQLite hoặc JSON atomic để giữ event, file,
 metadata clip, delivery type, attempts, next_retry_at, trạng thái. Khôi phục
-sau reboot; ưu tiên dọn file DONE, không tự xóa clip chưa ACK. Job lỗi 4xx không
-retry vô hạn. Event mới vẫn bị giới hạn 24 giờ; giữ job quá hạn để đối soát.
+sau reboot và gửi tiếp các job còn chờ khi có mạng, kể cả sau khi phiên đã kết thúc.
+Ưu tiên dọn file DONE, không tự xóa clip chưa ACK. Job lỗi 4xx không retry vô hạn.
 
 ## 4. Nghiệm thu bằng chứng
 
