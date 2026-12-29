@@ -341,7 +341,7 @@ def profile(request):
             return redirect('frontend:profile')
         except (MediaError, ValidationError) as exc:
             form.add_error(None, exc if isinstance(exc, ValidationError) else str(exc))
-    return page(request, 'form.html', title='Hồ sơ cá nhân', form=form, face=face, status_code=obj.approval_status if obj else '', status=obj.get_approval_status_display() if obj else 'Chưa có hồ sơ', note='Chọn một ảnh đại diện và tối đa 4 ảnh khuôn mặt bổ sung, mỗi ảnh tối đa 5 MB. Bộ ảnh mới cần được quản trị viên duyệt lại.')
+    return page(request, 'form.html', title='Hồ sơ cá nhân', form=form, face=face, reviewed=obj, status_code=obj.approval_status if obj else '', status=obj.get_approval_status_display() if obj else 'Chưa có hồ sơ', note='Chọn một ảnh đại diện và tối đa 4 ảnh khuôn mặt bổ sung, mỗi ảnh tối đa 5 MB. Bộ ảnh mới cần được quản trị viên duyệt lại.')
 
 
 @login_required
@@ -384,7 +384,7 @@ def license_page(request):
             return redirect('frontend:license')
         except (MediaError, ValidationError) as exc:
             form.add_error(None, exc if isinstance(exc, ValidationError) else str(exc))
-    return page(request, 'form.html', title='Giấy phép lái xe', form=form, license=obj, status_code=obj.effective_status if obj else '', status=obj.get_effective_status_display() if obj else 'Chưa có GPLX', note='Tải ảnh rõ nét cả hai mặt GPLX (JPG, PNG hoặc WebP, tối đa 5 MB/ảnh). Để giữ ảnh hiện tại, không chọn ảnh mới. Thông tin cập nhật sẽ được gửi chờ duyệt.')
+    return page(request, 'form.html', title='Giấy phép lái xe', form=form, license=obj, reviewed=obj, status_code=obj.effective_status if obj else '', status=obj.get_effective_status_display() if obj else 'Chưa có GPLX', note='Tải ảnh rõ nét cả hai mặt GPLX (JPG, PNG hoặc WebP, tối đa 5 MB/ảnh). Để giữ ảnh hiện tại, không chọn ảnh mới. Thông tin cập nhật sẽ được gửi chờ duyệt.')
 
 
 @admin_required
@@ -402,9 +402,13 @@ def driver_detail(request, pk):
     return page(request, 'driver_detail.html', title=driver.full_name, driver=driver, license=license, face=face,
                 face_job=FaceProcessingJob.objects.filter(driver=driver).first(),
                 overview=driver_overview(driver, period) if driver_tab != 'profile' else {'period': period},
-                driver_tab=driver_tab,
+                driver_tab=driver_tab, can_reject=not missing,
                 profile_requirements_notice=notice,
                 driver_version=revision(driver), license_version=revision(license), face_version=revision(face))
+
+
+REJECT_ACTIONS = ('reject', 'face-reject', 'face-redo', 'license-reject', 'license-redo')
+REJECTION_REASON_MAX = 1000
 
 
 @admin_required
@@ -416,6 +420,8 @@ def driver_action(request, pk):
         user = User.objects.select_for_update().get(pk=user_id)
         driver = get_object_or_404(DriverProfile.objects.select_for_update(), pk=pk)
         action = request.POST.get('action')
+        rejecting = action in REJECT_ACTIONS
+        reason = request.POST.get('reason', '').replace('\r\n', '\n').strip() if rejecting else ''
         target = driver
         if action in ('face-approve', 'face-reject', 'face-redo'):
             target = get_object_or_404(FaceProfile.objects.select_for_update(), driver=driver)
@@ -427,12 +433,21 @@ def driver_action(request, pk):
             except ValidationError as exc:
                 messages.error(request, ' '.join(exc.messages))
                 return redirect(reverse('frontend:driver-detail', args=[pk]) + '?tab=profile')
+        if rejecting and not 1 <= len(reason) <= REJECTION_REASON_MAX:
+            messages.error(request, 'Vui lòng nhập lý do để tài xế biết cần sửa gì.' if not reason
+                           else f'Lý do tối đa {REJECTION_REASON_MAX} ký tự.')
+            return redirect(reverse('frontend:driver-detail', args=[pk]) + '?tab=profile')
         if action in ('approve', 'reject'):
+            # An incomplete profile cannot hold REJECTED: DriverProfile.save() recomputes its status.
+            if action == 'reject' and driver.missing_requirements:
+                messages.error(request, 'Hồ sơ còn thiếu dữ liệu nên chưa thể từ chối. Hãy từ chối riêng GPLX hoặc ảnh khuôn mặt nếu cần.')
+                return redirect(reverse('frontend:driver-detail', args=[pk]) + '?tab=profile')
             if action == 'approve' and not driver.can_approve:
                 messages.error(request, 'Chưa thể duyệt hồ sơ: cần đủ thông tin, GPLX còn hạn được duyệt và ảnh khuôn mặt được duyệt.')
                 return redirect(reverse('frontend:driver-detail', args=[pk]) + '?tab=profile')
             driver.approval_status = 'APPROVED' if action == 'approve' else 'REJECTED'
-            driver.save(update_fields=['approval_status', 'updated_at'])
+            driver.rejection_reason = reason
+            driver.save(update_fields=['approval_status', 'rejection_reason', 'updated_at'])
         elif action in ('enable', 'disable'):
             if user.pk == request.user.pk or is_admin(user): raise PermissionDenied
             user.is_active = action == 'enable'
@@ -451,7 +466,8 @@ def driver_action(request, pk):
                 messages.error(request, 'Hồ sơ chưa có vector khuôn mặt.')
                 return redirect(reverse('frontend:driver-detail', args=[pk]) + '?tab=profile')
             face.approval_status = 'APPROVED' if action == 'face-approve' else 'REJECTED'
-            face.save(update_fields=['approval_status', 'updated_at'])
+            face.rejection_reason = reason
+            face.save(update_fields=['approval_status', 'rejection_reason', 'updated_at'])
         elif action in ('license-approve', 'license-reject', 'license-redo'):
             obj = target
             if action == 'license-redo' and obj.status not in ('ACTIVE', 'EXPIRED'):
@@ -464,10 +480,13 @@ def driver_action(request, pk):
                 messages.error(request, 'Không thể duyệt GPLX đã hết hạn.')
                 return redirect(reverse('frontend:driver-detail', args=[pk]) + '?tab=profile')
             obj.status = 'ACTIVE' if action == 'license-approve' else 'REJECTED'
-            obj.save(update_fields=['status', 'updated_at'])
+            obj.rejection_reason = reason
+            obj.save(update_fields=['status', 'rejection_reason', 'updated_at'])
         else: raise PermissionDenied
     if action == 'disable':
         messages.success(request, 'Đã vô hiệu hóa tài khoản và thu hồi phân công xe của tài xế.')
+    elif rejecting:
+        messages.success(request, 'Đã từ chối. Tài xế sẽ thấy lý do trong trang hồ sơ hoặc GPLX của mình.')
     else:
         messages.success(request, 'Đã cập nhật trạng thái.')
     return redirect(reverse('frontend:driver-detail', args=[pk]) + '?tab=profile')

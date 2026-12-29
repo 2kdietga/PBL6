@@ -13,19 +13,16 @@
       <p>Vector nhận diện: {{ face.embedding|length }} chiều</p>
       <details><summary>Xem vector embedding</summary><pre class="embedding-vector">{{ face.embedding }}</pre></details>
       {% if face.approval_status == 'PENDING' %}
-      <form class="form-actions" method="post" action="{% url 'frontend:driver-action' driver.pk %}">
+      {% include 'includes/previous_rejection.html' with reason=face.rejection_reason %}
+      <div class="review-actions"><form method="post" action="{% url 'frontend:driver-action' driver.pk %}">
         {% csrf_token %}<input type="hidden" name="version" value="{{ face_version }}">
-        <button class="button danger" name="action" value="face-reject">Từ chối khuôn mặt</button>
         <button class="button primary" name="action" value="face-approve">Duyệt khuôn mặt</button>
-      </form>
+      </form>{% include 'includes/reject_form.html' with action='face-reject' label='Từ chối khuôn mặt' version=face_version placeholder='Ví dụ: Ảnh bị che mặt, cần chụp chính diện và đủ sáng.' %}</div>
       {% elif face.approval_status == 'APPROVED' %}
       <p class="notice success">Ảnh khuôn mặt này đã được duyệt và đang được sử dụng để xác minh tài xế.</p>
-      <form class="form-actions" method="post" action="{% url 'frontend:driver-action' driver.pk %}">
-        {% csrf_token %}<input type="hidden" name="version" value="{{ face_version }}">
-        <button class="button danger" name="action" value="face-redo" data-confirm="Chuyển ảnh khuôn mặt sang từ chối và yêu cầu tài xế tải ảnh mới để tạo lại embedding?">Yêu cầu làm lại ảnh khuôn mặt</button>
-      </form>
+      <div class="review-actions">{% include 'includes/reject_form.html' with action='face-redo' label='Yêu cầu làm lại ảnh khuôn mặt' version=face_version placeholder='Ví dụ: Ảnh bị che mặt, cần chụp chính diện và đủ sáng.' %}</div>
       {% else %}
-      <p class="notice error">Ảnh khuôn mặt đã bị từ chối. Tài xế cần tải ảnh mới để gửi duyệt lại.</p>
+      <p class="notice error">Ảnh khuôn mặt đã bị từ chối. Tài xế cần tải ảnh mới để gửi duyệt lại.{% if face.rejection_reason %}<br><strong>Lý do:</strong> {{ face.rejection_reason|linebreaksbr }}{% endif %}</p>
       {% endif %}
     {% else %}
       <p>Chưa bổ sung ảnh khuôn mặt.</p>

@@ -1,0 +1,10 @@
+<details class="reject-panel">
+  <summary class="button danger">{{ label }}</summary>
+  <form method="post" action="{% url 'frontend:driver-action' driver.pk %}">
+    {% csrf_token %}<input type="hidden" name="version" value="{{ version }}">
+    <label for="reason-{{ action }}">Lý do <span class="required-mark" aria-hidden="true">*</span></label>
+    <textarea id="reason-{{ action }}" name="reason" maxlength="1000" required aria-describedby="reason-{{ action }}-help" placeholder="{{ placeholder }}"></textarea>
+    <p class="field-help" id="reason-{{ action }}-help">Tài xế sẽ đọc được nội dung này. Hãy ghi rõ cần sửa gì.</p>
+    <div class="form-actions"><button class="button danger" name="action" value="{{ action }}" data-confirm="{{ label }}? Tài xế sẽ phải cập nhật và gửi duyệt lại.">Xác nhận: {{ label|lower }}</button></div>
+  </form>
+</details>

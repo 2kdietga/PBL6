@@ -44,6 +44,8 @@ class DriverProfile(models.Model):
         default=ApprovalStatus.INCOMPLETE,
     )
 
+    # Kept after resubmission so the reviewer can compare; cleared on approval.
+    rejection_reason = models.TextField(blank=True, default='', db_default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -124,6 +126,8 @@ class DriverLicense(models.Model):
         default=Status.PENDING,
     )
 
+    # Kept after resubmission so the reviewer can compare; cleared on approval.
+    rejection_reason = models.TextField(blank=True, default='', db_default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -176,6 +180,8 @@ class FaceProfile(models.Model):
         default=ApprovalStatus.PENDING,
     )
 
+    # Kept after resubmission so the reviewer can compare; cleared on approval.
+    rejection_reason = models.TextField(blank=True, default='', db_default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
