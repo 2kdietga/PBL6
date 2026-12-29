@@ -1,9 +1,22 @@
 {% extends 'base.html' %}
 {% load status_tags %}
 {% block content %}
-<div class="page-heading"><h1>{{ title }}</h1><div class="form-actions"><a class="button" href="{% if review_back %}{{ review_back }}{% else %}{% url 'frontend:violations' %}{% endif %}">← Danh sách vi phạm</a>{% if next_pending_url %}<a class="button primary" href="{{ next_pending_url }}">Chờ xác nhận tiếp theo →</a>{% endif %}</div></div>
+<div class="page-heading"><h1>{{ title }}</h1><div class="form-actions"><a class="button" href="{% if review_back %}{{ review_back }}{% else %}{% url 'frontend:violations' %}{% endif %}">← Danh sách vi phạm</a>{% if next_pending_url %}<a class="button" href="{{ next_pending_url }}">{% if violation.status == 'PENDING' %}Bỏ qua, xem{% else %}Xem{% endif %} vi phạm chờ tiếp theo ({{ pending_left }}) →</a>{% endif %}</div></div>
 {% if is_admin %}<p class="notice">{% if violation.session.shift_id %}<a href="{% url 'frontend:shift-detail' violation.session.shift_id %}">Ca #{{ violation.session.shift_id }}</a> / {% else %}Chưa gắn ca / {% endif %}<a href="{% url 'frontend:session-detail' violation.session_id %}">Phiên #{{ violation.session_id }}</a> · {{ violation.session.assignment.driver.full_name }}</p>{% endif %}
 <div class="record-grid{% if not is_admin and not appeal and not can_appeal %} single-column{% endif %}"><div>
+<section class="card">
+  <div class="card-header"><h2>Video bằng chứng</h2></div>
+  <div class="card-body evidence-grid">
+    {% for evidence in evidences %}
+    <figure class="evidence-item">
+      {% if evidence.safe_url %}
+        <video controls playsinline preload="metadata"{% if is_admin and violation.status == 'PENDING' and forloop.first %} autoplay muted{% endif %} src="{{ evidence.safe_url }}">Trình duyệt không hỗ trợ phát video.</video>
+        <figcaption>{{ evidence.get_type_display }} · {{ evidence.captured_at|date:'d/m/Y H:i:s' }} · <a href="{{ evidence.safe_url }}" target="_blank" rel="noopener noreferrer">Mở bằng chứng ↗</a></figcaption>
+      {% else %}<p>Đường dẫn bằng chứng không hợp lệ.</p>{% endif %}
+    </figure>
+    {% empty %}<p class="empty">Chưa có video bằng chứng cho vi phạm này.</p>{% endfor %}
+  </div>
+</section>
 <section class="card">
   <div class="card-header"><h2>Thông tin vi phạm</h2>{% status_badge violation.status violation.get_status_display %}</div>
   <div class="card-body">
@@ -16,19 +29,6 @@
       <div>Mức độ: {{ violation.get_severity_display }}</div>
     </div>
     {% if violation.admin_note %}<h3>Ghi chú của quản trị viên</h3><div>{{ violation.admin_note|linebreaksbr }}</div>{% endif %}
-  </div>
-</section>
-<section class="card">
-  <div class="card-header"><h2>Video bằng chứng</h2></div>
-  <div class="card-body evidence-grid">
-    {% for evidence in evidences %}
-    <figure class="evidence-item">
-      {% if evidence.safe_url %}
-        <video controls playsinline preload="metadata" src="{{ evidence.safe_url }}">Trình duyệt không hỗ trợ phát video.</video>
-        <figcaption>{{ evidence.get_type_display }} · {{ evidence.captured_at|date:'d/m/Y H:i:s' }} · <a href="{{ evidence.safe_url }}" target="_blank" rel="noopener noreferrer">Mở bằng chứng ↗</a></figcaption>
-      {% else %}<p>Đường dẫn bằng chứng không hợp lệ.</p>{% endif %}
-    </figure>
-    {% empty %}<p class="empty">Chưa có video bằng chứng cho vi phạm này.</p>{% endfor %}
   </div>
 </section>
 </div><div>
@@ -73,7 +73,9 @@
     {% if violation.status == 'PENDING' %}
     <form method="post" action="{% url 'frontend:violation-review' violation.pk %}">
       {% csrf_token %}<input type="hidden" name="back" value="{{ review_back }}"><input type="hidden" name="version" value="{{ version }}">{% include 'includes/fields.html' %}
-      <div class="form-actions"><button class="button danger" name="action" value="reject" data-confirm="Từ chối vi phạm này?">Từ chối</button><button class="button primary" name="action" value="approve" data-confirm="Xác nhận vi phạm này?">Xác nhận vi phạm</button></div>
+      {% if not can_approve %}<p class="notice" id="approve-blocked">Chưa có video hợp lệ nên chưa thể xác nhận. Bạn vẫn có thể từ chối hoặc bỏ qua.</p>{% endif %}
+      <div class="form-actions"><button class="button danger" name="action" value="reject">Từ chối</button><button class="button primary" name="action" value="approve"{% if not can_approve %} disabled aria-describedby="approve-blocked"{% endif %}>Xác nhận vi phạm</button></div>
+      {% if next_pending_url %}<p class="muted">Sau khi chọn, hệ thống tự mở vi phạm chờ tiếp theo.</p>{% endif %}
     </form>
     {% elif can_reopen %}
     <p class="muted">Vi phạm đã được xử lý.</p>

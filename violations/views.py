@@ -5,6 +5,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 
 from frontend.views import admin_required, display_date, is_admin, page
@@ -62,12 +63,14 @@ def detail_page(request, violation, form=None, appeal_form=None, appeal_review_f
     if form is None and is_admin(request.user):
         form = ViolationReviewForm(instance=violation)
     appeal = Appeal.objects.filter(violation=violation).first()
+    evidences = list(violation.evidences.filter(type='VIDEO'))
     return page(request, 'violation_detail.html', title=f'Vi phạm VP-{violation.pk}',
                 appeal=appeal, appeal_form=appeal_form if appeal_form is not None else AppealForm(),
                 appeal_review_form=appeal_review_form if appeal_review_form is not None else AppealReviewForm(),
                 can_appeal=not is_admin(request.user) and violation.status == 'APPROVED' and appeal is None,
                 can_review_appeal=bool(appeal and not appeal.deleted_at and appeal.status == 'PENDING' and violation.status == 'APPROVED'),
-                violation=violation, evidences=violation.evidences.filter(type='VIDEO'), form=form, version=revision(violation),
+                violation=violation, evidences=evidences, form=form,
+                can_approve=bool(evidences) and all(evidence.safe_url for evidence in evidences), version=revision(violation),
                 reviews=violation.reviews.all() if is_admin(request.user) else [],
                 can_reopen=violation.status != 'PENDING' and not hasattr(violation, 'appeal'), **management_context)
 
@@ -90,7 +93,14 @@ def review(request, pk):
     else:
         if form is not None:
             return detail_page(request, violation, form)
-        messages.success(request, 'Đã cập nhật trạng thái vi phạm.')
+        action = request.POST.get('action')
+        if action in ('approve', 'reject'):
+            messages.success(request, format_html('{} VP-{}. {} <a href="{}">Mở lại VP-{}</a> nếu bấm nhầm.',
+                'Đã xác nhận' if action == 'approve' else 'Đã từ chối', pk,
+                '' if navigation['next_pending_url'] else 'Không còn vi phạm nào chờ xác nhận trong danh sách này.',
+                navigation['review_detail_url'], pk))
+            return redirect(navigation['next_pending_url'] or navigation['review_back'])
+        messages.success(request, 'Đã đưa vi phạm về trạng thái chờ xác nhận.')
     return redirect(navigation['review_detail_url'])
 
 

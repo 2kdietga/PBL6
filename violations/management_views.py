@@ -102,8 +102,12 @@ def review_navigation(request, violation):
             rows = rows.filter(session_id=int(session_match[1]))
         else:
             rows = rows.filter(session_id=violation.session_id)
-    following = rows.filter(status='PENDING').exclude(pk=violation.pk).annotate(
-        urgency=Case(When(severity='HIGH', then=0), default=1, output_field=IntegerField())).order_by('urgency', '-detected_at', '-pk').first()
-    return {'review_back': back,
+    queue = rows.filter(status='PENDING').exclude(pk=violation.pk).annotate(
+        urgency=Case(When(severity='HIGH', then=0), default=1, output_field=IntegerField())).order_by('urgency', '-detected_at', '-pk')
+    # Continue after the current record, then wrap, so skipping never bounces between two records.
+    urgency = 0 if violation.severity == 'HIGH' else 1
+    following = queue.filter(Q(urgency__gt=urgency) | Q(urgency=urgency, detected_at__lt=violation.detected_at)
+        | Q(urgency=urgency, detected_at=violation.detected_at, pk__lt=violation.pk)).first() or queue.first()
+    return {'review_back': back, 'pending_left': queue.count(),
             'next_pending_url': reverse('frontend:violation-detail', args=[following.pk]) + '?' + urlencode({'back': back}) if following else '',
             'review_detail_url': reverse('frontend:violation-detail', args=[violation.pk]) + ('?' + urlencode({'back': back}) if safe else '')}

@@ -16,6 +16,18 @@ class OperationFilter(forms.Form):
     session = forms.IntegerField(required=False, min_value=1, max_value=2**63 - 1, widget=forms.HiddenInput)
     unassigned = forms.BooleanField(required=False, widget=forms.HiddenInput)
 
+    # Always visible; every other visible field sits under "Lọc thêm".
+    PRIMARY = ('q', 'status', 'severity')
+
+    def primary_fields(self):
+        return [field for field in self.visible_fields() if field.name in self.PRIMARY]
+
+    def extra_fields(self):
+        return [field for field in self.visible_fields() if field.name not in self.PRIMARY]
+
+    def extra_active(self):
+        return sum(bool(field.value()) for field in self.extra_fields())
+
     def clean(self):
         values = super().clean()
         start, end = values.get('date_from'), values.get('date_to')
