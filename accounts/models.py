@@ -145,6 +145,8 @@ class DriverLicense(models.Model):
         return self.status
 
     def get_effective_status_display(self):
+        if self.effective_status == self.Status.ACTIVE:
+            return 'Còn hiệu lực'
         return self.Status(self.effective_status).label
 
 class FaceProfile(models.Model):

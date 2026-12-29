@@ -4,6 +4,7 @@ from django.utils import timezone
 from accounts.models import User, DriverProfile, DriverLicense
 from vehicles.models import Vehicle, VehicleType, Device, DriverVehicleAssignment
 from accounts.concurrency import revision, require_revision
+from accounts.templatetags.status_tags import display_choices
 from vehicles.licensing import assignment_license_error
 
 
@@ -134,6 +135,10 @@ class VehicleTypeForm(forms.ModelForm):
         fields = ('name', 'category', 'description')
         labels = dict(name='Tên loại xe', category='Nhóm xe', description='Mô tả')
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['category'].choices = display_choices(self.fields['category'].choices)
+
     def clean_category(self):
         value = self.cleaned_data['category']
         if self.instance.pk and self.instance.vehicles.exists() and VehicleType.objects.get(pk=self.instance.pk).category != value:
@@ -164,6 +169,7 @@ class VehicleForm(forms.ModelForm):
         self.fields['gross_vehicle_weight'].label = 'Khối lượng toàn bộ theo thiết kế (kg)'
         self.fields['gross_vehicle_weight'].help_text = 'Cần điền cho xe tải trước khi mở phiên từ Raspberry Pi.'
         self.fields['is_sleeper'].label = 'Xe khách giường nằm'
+        self.fields['status'].choices = display_choices(self.fields['status'].choices)
 
     def clean(self):
         values = super().clean()
@@ -232,3 +238,7 @@ class DeviceForm(forms.ModelForm):
         model = Device
         fields = ('device_code', 'name', 'vehicle', 'status')
         labels = dict(device_code='Mã thiết bị', name='Tên thiết bị', vehicle='Phương tiện', status='Trạng thái')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['status'].choices = display_choices(self.fields['status'].choices)

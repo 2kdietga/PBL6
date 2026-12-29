@@ -2,7 +2,7 @@
   text-transform: uppercase;
   letter-spacing: 1.6px;
   color: var(--green);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 750;
   margin: 0 0 10px;
 }
@@ -12,11 +12,11 @@ h1 {
   margin: 0 0 9px;
 }
 h2 {
-  font-size: 17px;
+  font-size: 18px;
   margin: 0;
 }
 h3 {
-  font-size: 14px;
+  font-size: 15px;
 }
 .subtitle {
   color: var(--muted);
@@ -61,7 +61,7 @@ h3 {
   background: #eff7f3;
   border-radius: 8px;
   color: #56776a;
-  font-size: 12px;
+  font-size: 14px;
   margin-bottom: 24px;
   line-height: 1.6;
 }

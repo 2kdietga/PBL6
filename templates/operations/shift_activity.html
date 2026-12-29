@@ -1,6 +1,6 @@
 <div class="operation-metrics">
   <a class="operation-metric" href="{{ management_sessions_url }}"><span>Phiên thực tế</span><strong>{{ management_session_count }}</strong><small>Xem từng lượt của mỗi tài xế →</small></a>
-  <a class="operation-metric attention" href="{{ management_pending_url }}"><span>Vi phạm chờ xác nhận</span><strong>{{ violation_stats.pending }}</strong><small>{{ violation_stats.high_pending }} mức cao · Xem & duyệt →</small></a>
+  <a class="operation-metric{% if violation_stats.pending %} attention{% endif %}" href="{{ management_pending_url }}"><span>Vi phạm chờ xác nhận</span><strong>{{ violation_stats.pending }}</strong><small>{{ violation_stats.high_pending }} mức cao · Xem & duyệt →</small></a>
   <a class="operation-metric" href="{{ management_violations_url }}"><span>Vi phạm đã xác nhận</span><strong>{{ violation_stats.approved }}</strong><small>Trong tổng {{ violation_stats.total }} ghi nhận →</small></a>
 </div>
 <section class="card operation-sessions" id="sessions"><div class="card-header"><div><h2>Phiên lái trong ca</h2><small>Vi phạm được tính riêng theo tài xế của từng phiên.</small></div><a class="button" href="{{ management_violations_url }}">Vi phạm toàn ca →</a></div>

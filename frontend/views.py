@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
 from accounts.models import User, DriverProfile, DriverLicense, FaceProfile, FaceProcessingJob
 from accounts.face_jobs import retry_face_job
-from accounts.templatetags.status_tags import status_badge
+from accounts.templatetags.status_tags import display_choices, display_label, status_badge
 from accounts.media_services import MediaError
 from accounts.profile_services import save_profile, save_license
 from accounts.concurrency import revision, require_revision
@@ -41,9 +41,14 @@ def admin_required(view):
     return wrapped
 
 
-ADMIN_MENU = [('dashboard', 'Tổng quan'), ('drivers', 'Tài xế'), ('vehicles', 'Phương tiện'), ('assignments', 'Phân công'), ('shifts', 'Lịch lái'), ('sessions', 'Phiên lái'), ('violations', 'Vi phạm'), ('devices', 'Thiết bị'), ('catalogs', 'Loại xe'), ('violation-types', 'Loại vi phạm'), ('appeals', 'Kháng cáo'), ('password-change', 'Đổi mật khẩu')]
+ADMIN_MENU = [
+    ('dashboard', 'Tổng quan'), ('shifts', 'Lịch lái'), ('assignments', 'Phân công'), ('sessions', 'Phiên lái'),
+    ('violations', 'Vi phạm'), ('appeals', 'Kháng cáo'),
+    ('drivers', 'Tài xế'), ('vehicles', 'Phương tiện'), ('devices', 'Thiết bị'),
+    ('catalogs', 'Loại xe'), ('violation-types', 'Loại vi phạm'), ('ota', 'Phiên bản phần mềm'),
+    ('password-change', 'Đổi mật khẩu'),
+]
 DRIVER_MENU = [('dashboard', 'Tổng quan'), ('profile', 'Hồ sơ cá nhân'), ('license', 'Giấy phép lái xe'), ('vehicles', 'Xe được giao'), ('shifts', 'Lịch lái'), ('sessions', 'Phiên lái của tôi'), ('violations', 'Vi phạm của tôi'), ('appeals', 'Kháng cáo'), ('password-change', 'Đổi mật khẩu')]
-ADMIN_MENU.insert(-1, ('ota', 'Phiên bản phần mềm'))
 TECHNICIAN_MENU = [('ota', 'Phiên bản phần mềm'), ('password-change', 'Đổi mật khẩu')]
 
 
@@ -138,15 +143,14 @@ def dashboard(request):
         ended=Count('pk', filter=Q(status=DrivingSession.Status.ENDED)),
     )
     stats = [
-        ('Phương tiện', vehicles.count()),
-        ('Phiên đang lái', session_counts['started']),
-        ('Phiên đã kết thúc', session_counts['ended']),
+        ('Phương tiện', vehicles.count(), reverse('frontend:vehicles')),
+        ('Phiên đang lái', session_counts['started'], reverse('frontend:sessions') + '?status=STARTED'),
+        ('Phiên đã kết thúc', session_counts['ended'], reverse('frontend:sessions') + '?status=ENDED'),
     ]
     pending_profiles = pending_violations = 0
     if is_admin(request.user):
         pending_profiles = DriverProfile.objects.filter(approval_status='PENDING').count()
         pending_violations = Violation.objects.filter(status=Violation.Status.PENDING).count()
-        stats.append(('Hồ sơ chờ duyệt', pending_profiles))
     return page(request, 'dashboard.html', title='Tổng quan', stats=stats,
                 pending_profiles=pending_profiles, pending_violations=pending_violations,
                 sessions=sessions.select_related('assignment__driver', 'assignment__vehicle').order_by('-started_at')[:10])
@@ -170,7 +174,7 @@ def display_date(value):
 def cells(key, obj):
     if key == 'violation-types': return [obj.code, obj.name, obj.default_severity.label, obj.description]
     if key == 'vehicles': return [obj.license_plate, obj.vehicle_type.name, obj.brand, obj.required_license_class or 'Chưa đủ thông số', status_badge(obj.status, obj.get_status_display())]
-    if key == 'catalogs': return [obj.name, obj.get_category_display(), obj.description]
+    if key == 'catalogs': return [obj.name, display_label(obj.get_category_display()), obj.description]
     if key == 'drivers': return [obj.full_name, obj.phone, status_badge(obj.approval_status, obj.get_approval_status_display()), status_badge('ACTIVE' if obj.user.is_active else 'DISABLED', 'Hoạt động' if obj.user.is_active else 'Đã vô hiệu hóa')]
     return [obj.pk, obj.assignment.driver.full_name, obj.assignment.vehicle.license_plate, display_date(obj.started_at), display_date(obj.ended_at), status_badge(obj.status, obj.get_status_display())]
 
@@ -192,7 +196,7 @@ def listing(request, key):
         for field in fields: condition |= Q(**{field + '__icontains': query})
         rows = rows.filter(condition)
     state_field = 'approval_status' if key == 'drivers' else 'status'
-    choices = model._meta.get_field(state_field).choices if key in ('vehicles', 'drivers', 'sessions') else []
+    choices = display_choices(model._meta.get_field(state_field).choices) if key in ('vehicles', 'drivers', 'sessions') else []
     state = request.GET.get('status', '')
     if state and state in dict(choices): rows = rows.filter(**{state_field: state})
     pagination = Paginator(rows.select_related().order_by('-pk'), 20).get_page(request.GET.get('page'))

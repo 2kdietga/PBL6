@@ -20,7 +20,7 @@ table {
   white-space: nowrap;
 }
 th {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.6px;
   color: #7f8d91;
@@ -31,7 +31,7 @@ th {
 td {
   padding: 17px 23px;
   border-bottom: 1px solid #edf0ef;
-  font-size: 12px;
+  font-size: 14px;
 }
 tr:last-child td {
   border: 0;
@@ -44,7 +44,7 @@ tr:last-child td {
 .person .avatar {
   width: 33px;
   height: 33px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .text-button {
   border: 0;
@@ -56,7 +56,7 @@ tr:last-child td {
 .table-footer {
   padding: 16px 23px;
   border-top: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   display: flex;
   justify-content: space-between;
@@ -70,7 +70,7 @@ tr:last-child td {
 .page-footer {
   padding: 18px 38px;
   color: #8b979b;
-  font-size: 11px;
+  font-size: 13px;
   display: flex;
   justify-content: space-between;
 }

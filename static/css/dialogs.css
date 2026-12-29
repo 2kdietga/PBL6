@@ -57,5 +57,5 @@ dialog::backdrop {
   display: flex;
   justify-content: space-between;
   margin-top: 22px;
-  font-size: 12px;
+  font-size: 14px;
 }

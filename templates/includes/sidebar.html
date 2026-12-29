@@ -4,8 +4,8 @@
   <nav id="navigation" aria-label="Điều hướng chính">
     {% if user.is_authenticated %}
     {% for name, label in navigation %}
-      {% if name == 'catalogs' or name == 'password-change' %}<div class="nav-divider"></div>{% endif %}
-      {% with route='frontend:'|add:name %}<a href="{% url route %}" {% if active_page == name or request.resolver_match.url_name == name %}class="active" aria-current="page"{% endif %}><span class="nav-indicator" aria-hidden="true"></span>{{ label }}</a>{% endwith %}
+      {% if is_admin and name == 'drivers' %}<p class="nav-label">QUẢN LÝ</p>{% elif is_admin and name == 'catalogs' %}<p class="nav-label">HỆ THỐNG</p>{% elif not is_admin and name == 'password-change' %}<div class="nav-divider"></div>{% endif %}
+      {% with route='frontend:'|add:name %}<a href="{% url route %}" {% if active_page == name or request.resolver_match.url_name == name %}class="active" aria-current="page"{% endif %}>{% include 'includes/nav_icon.html' %}{{ label }}</a>{% endwith %}
     {% endfor %}
     {% else %}<a href="{% url 'frontend:login' %}">Đăng nhập</a><a href="{% url 'frontend:register' %}">Đăng ký tài xế</a>{% endif %}
   </nav>
