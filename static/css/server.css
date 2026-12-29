@@ -10,18 +10,18 @@ a:hover{color:#184b40}a:focus-visible,button:focus-visible{outline:3px solid #83
 #sidebar{width:236px;padding:30px 16px 20px;background:#fff;overflow-y:auto;overscroll-behavior:contain}
 .brand{padding:0 12px;gap:10px;letter-spacing:-.5px;font-size:23px}.brand-icon{display:grid;place-items:center;width:38px;height:42px;padding:0;margin:0;border-radius:10px;background:#286658;font-style:normal}
 .brand small{font-size:13px;font-weight:400;letter-spacing:.2px;margin:0}
-.nav-label{margin:40px 12px 12px;padding:0;font-size:12px;letter-spacing:1.15px;color:#6c7881}
+
 #navigation a{position:relative;min-height:44px;padding:11px 14px;gap:11px;font-size:15px;color:#52616d;border-radius:7px;font-weight:500;margin:3px 0}
 #navigation a:hover{background:#f4f6f7}#navigation a.active{color:#215f50;background:#edf4f1;font-weight:650}
 .nav-indicator{width:5px;height:5px;border:1px solid #9ba7ae;border-radius:50%;flex-shrink:0}
 #navigation .active .nav-indicator{background:var(--green);border-color:var(--green)}
-.nav-divider{height:1px;background:var(--line);margin:14px 12px}
+
 .sidebar-footer{margin-top:auto;padding-top:22px;color:var(--muted)}.sidebar-footer strong{font-weight:500;font-size:14px}.sidebar-footer small{font-size:12px}
 .shell{margin-left:236px;min-width:0}.topbar{height:76px;padding:0 36px;background:#fff;gap:16px;position:sticky;top:0;z-index:6}
 .topbar-start,.topbar-right,.account-summary{display:flex;align-items:center;gap:12px;min-width:0}.topbar form{margin:0}.account-summary{color:var(--ink);padding:5px 7px;border-radius:7px}.account-summary:hover{background:#f3f6f5;color:var(--ink)}
-.breadcrumb{color:var(--muted);font-size:15px}.account-summary strong{display:block;max-width:160px;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:14px}.account-summary small{font-size:12px;margin:0}
+.account-summary strong{display:block;max-width:160px;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:14px}.account-summary small{font-size:12px;margin:0}
 .account-avatar{position:relative;width:34px;height:34px;background:#f0f3f4;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:14px;overflow:hidden;clip-path:circle(50%);flex:0 0 34px}.account-avatar img{position:absolute;inset:0;display:block;width:100%;height:100%;min-width:100%;max-width:none;margin:0;border:0;border-radius:inherit;object-fit:cover;object-position:center}
-.mobile-brand{display:none;color:var(--ink);font-weight:650;letter-spacing:-.4px;font-size:21px}.mobile-toggle{display:none}
+.mobile-brand{display:none;color:var(--ink);font-weight:650;letter-spacing:-.4px;font-size:21px}
 main{padding:32px 36px;max-width:1460px;min-height:calc(100vh - 135px)}
 .page-heading{margin-bottom:26px;flex-wrap:wrap}.eyebrow{font-size:12px;letter-spacing:1.4px;color:var(--muted);margin-bottom:9px}
 .subtitle{font-size:15px;line-height:1.7}.date-label{font-size:14px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-variant-numeric:tabular-nums}
@@ -87,18 +87,14 @@ details summary{cursor:pointer;color:var(--muted);padding:8px 0;font-size:14px}
 .password-control{position:relative}.password-control input{padding-right:65px}.password-toggle{position:absolute;right:7px;top:5px;bottom:5px;min-width:48px;border:0;border-radius:5px;background:#f2f5f5;font-size:13px;color:#4a6259}
 .page-footer{padding:16px 36px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
 .guest-layout #sidebar{display:none}.guest-layout .shell{margin-left:0}.guest-layout .topbar{background:transparent;border-bottom:0;position:static;max-width:1240px;margin:auto}
-.guest-layout .mobile-brand{display:block}.guest-layout .breadcrumb{display:none}.guest-caption{font-size:14px;color:var(--muted)}
+.guest-layout .mobile-brand{display:block}.guest-caption{font-size:14px;color:var(--muted)}
 .guest-layout main{min-height:calc(100vh - 135px);padding-top:25px}.auth-intro{max-width:480px;margin:18px auto 26px;text-align:center}.auth-intro h1{font-size:27px}
 .auth{max-width:460px;margin:0 auto 24px}.auth .card-body{padding:28px 32px}.auth .form-grid{display:grid;grid-template-columns:1fr;gap:18px;margin-top:22px}.auth .field{margin:0}.auth-submit{margin-top:24px;width:100%;justify-content:space-between}
 .auth-links{padding-top:20px;margin-top:22px;border-top:1px solid var(--line);gap:10px;font-size:14px;flex-wrap:wrap}.auth-links>span{color:var(--muted)}
-.nav-backdrop{position:fixed;inset:64px 0 0;background:#182c3466;border:0;z-index:7}
-@media(min-width:701px){.nav-backdrop{display:none!important}}
 @media(max-width:1100px){#sidebar{width:215px}.shell{margin-left:215px}.topbar{padding:0 24px}main{padding:28px 24px}.quick-links{gap:12px}.quick-links a{padding:16px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){
-#sidebar{width:250px;top:64px;bottom:0;z-index:8;transform:translateX(-100%);transition:transform .18s ease;padding:22px 14px}
-body.menu-open #sidebar{top:64px;width:250px;transform:translateX(0)}body.menu-open{overflow:hidden}
-.shell{margin-left:0}.topbar{height:64px;padding:0 16px;z-index:9}.mobile-toggle{display:grid;place-items:center;min-width:40px;min-height:40px;padding:8px;border:1px solid var(--line);border-radius:6px}
-.topbar-start{gap:8px}.breadcrumb{display:none}.mobile-brand{display:block;font-size:18px}.account-summary>div{display:none}.account-avatar{width:30px;height:30px;flex-basis:30px}.topbar-right{gap:6px}.topbar-right .button{padding:8px;font-size:13px;min-height:40px}
+.shell{margin-left:0}.topbar{height:64px;padding:0 16px;z-index:9}
+.topbar-start{gap:8px}.mobile-brand{display:block;font-size:18px}.account-summary>div{display:none}.account-avatar{width:30px;height:30px;flex-basis:30px}.topbar-right{gap:6px}.topbar-right .button{padding:8px;font-size:13px;min-height:40px}
 main{padding:24px 16px;min-height:calc(100vh - 115px)}h1{font-size:24px}.page-heading{gap:12px;margin-bottom:20px}.date-label{display:none}
 .stats{gap:12px}.stat{padding:16px}.stat-number{font-size:30px}.quick-links{grid-template-columns:1fr;gap:9px;margin-bottom:22px}.quick-links a{padding:14px 16px}
 .card-header,.card-body{padding:18px}.card-header h2{font-size:17px}.toolbar{padding:16px;gap:10px}.search-control{flex-basis:100%;min-width:0}.toolbar select{flex:1;min-width:0;max-width:100%}

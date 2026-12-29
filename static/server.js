@@ -1,41 +1,27 @@
-const menu = document.querySelector('#menu');
-const sidebar = document.querySelector('#sidebar');
-const backdrop = document.querySelector('.nav-backdrop');
-const mobile = window.matchMedia('(max-width: 700px)');
-const backgroundRegions = [document.querySelector('main'), document.querySelector('.page-footer'), document.querySelector('.topbar-right')];
-let previouslyFocused;
-
-function setMenu(open, restoreFocus = true) {
-  open = Boolean(open && mobile.matches && menu);
-  document.body.classList.toggle('menu-open', open);
-  menu?.setAttribute('aria-expanded', String(open));
-  menu?.setAttribute('aria-label', open ? 'Đóng menu' : 'Mở menu');
-  if (backdrop) backdrop.hidden = !open;
-  if (sidebar) sidebar.inert = mobile.matches && !open;
-  for (const region of backgroundRegions) if (region) region.inert = open;
-  if (open) {
-    previouslyFocused = document.activeElement;
-    sidebar?.querySelector('a')?.focus();
-  } else if (restoreFocus && previouslyFocused) {
-    previouslyFocused.focus();
-    previouslyFocused = null;
-  }
-}
-menu?.addEventListener('click', () => setMenu(menu.getAttribute('aria-expanded') !== 'true'));
-backdrop?.addEventListener('click', () => setMenu(false));
-mobile.addEventListener('change', () => setMenu(false, false));
-setMenu(false, false);
+// Account menu: close it on Escape or a click elsewhere.
+const accountMenu = document.querySelector('.account-menu');
+document.addEventListener('click', event => { if (accountMenu?.open && !accountMenu.contains(event.target)) accountMenu.open = false; });
 document.addEventListener('keydown', event => {
-  if (!document.body.classList.contains('menu-open')) return;
-  if (event.key === 'Escape') { event.preventDefault(); setMenu(false); }
-  if (event.key === 'Tab') {
-    const items = [menu, ...sidebar.querySelectorAll('a[href],button:not([disabled])')].filter(Boolean);
-    const first = items[0], last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-  }
+  if (event.key === 'Escape' && accountMenu?.open) { accountMenu.open = false; accountMenu.querySelector('summary').focus(); }
 });
-sidebar?.addEventListener('click', event => { if (event.target.closest('a')) setMenu(false, false); });
+
+// Label every cell so CSS can show tables as cards on phones.
+document.querySelectorAll('.table-scroll table').forEach(table => {
+  const labels = [...table.querySelectorAll('thead th')].map(cell => cell.querySelector('.sr-only') ? '' : cell.textContent.trim());
+  if (!labels.length) return;
+  table.classList.add('stackable');
+  table.querySelectorAll('tbody tr').forEach(row => [...row.cells].forEach((cell, index) => {
+    if (cell.colSpan === 1) cell.dataset.label = labels[index] || '';
+  }));
+});
+// The whole row opens the record; its title stays a real link for keyboards and new tabs.
+document.addEventListener('click', event => {
+  const row = event.target.closest('tr[data-href]');
+  if (!row || event.target.closest('a,button,input,label,select') || window.getSelection().toString()) return;
+  if (event.ctrlKey || event.metaKey) window.open(row.dataset.href, '_blank', 'noopener');
+  else window.location.assign(row.dataset.href);
+});
+document.querySelectorAll('form[data-autosubmit] select').forEach(select => select.addEventListener('change', () => select.form.requestSubmit()));
 
 document.querySelectorAll('input[type="password"]').forEach(input => {
   const wrapper = document.createElement('div');
@@ -71,6 +57,7 @@ document.querySelectorAll('.bulk-form').forEach(form => {
     const selected = rows.filter(input => input.checked).length;
     count.textContent = String(selected);
     deleteButton.disabled = selected === 0;
+    form.querySelector('.bulk-toolbar').hidden = selected === 0;
     selectAll.checked = rows.length > 0 && selected === rows.length;
     selectAll.indeterminate = selected > 0 && selected < rows.length;
   };
@@ -154,7 +141,6 @@ window.addEventListener('pageshow', () => {
       }
     });
   });
-  setMenu(false, false);
 });
 // Follow background face processing without reloading or discarding an open form.
 document.querySelectorAll('[data-face-job]').forEach(panel => {

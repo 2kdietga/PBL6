@@ -1,19 +1,12 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="page-heading"><div><h1>Xin chào, {{ user.username }}</h1></div><span class="date-label">{% now "d/m/Y" %}</span></div>
-<div class="quick-links" aria-label="Truy cập nhanh">
-  {% if is_admin %}
-  <a class="has-pending-count{% if pending_profiles %} needs-attention{% endif %}" href="{% url 'frontend:drivers' %}?status=PENDING">
-    <span><strong>Hồ sơ chờ duyệt</strong><small>Kiểm tra thông tin, GPLX và khuôn mặt</small></span>
-    <span class="pending-count{% if not pending_profiles %} is-empty{% endif %}" aria-label="{{ pending_profiles }} hồ sơ chờ duyệt">{{ pending_profiles }}</span>
-  </a>
-  <a class="has-pending-count{% if pending_violations %} needs-attention{% endif %}" href="{% url 'frontend:violations' %}?status=PENDING">
-    <span><strong>Vi phạm chờ xác nhận</strong><small>Xem video và quyết định</small></span>
-    <span class="pending-count{% if not pending_violations %} is-empty{% endif %}" aria-label="{{ pending_violations }} vi phạm chờ xác nhận">{{ pending_violations }}</span>
-  </a>
-  <a href="{% url 'frontend:assignments' %}"><span><strong>Phân công xe</strong><small>Giao xe cho tài xế</small></span><span aria-hidden="true">→</span></a>
-  {% else %}<a href="{% url 'frontend:profile' %}"><span><strong>Hồ sơ của tôi</strong><small>Thông tin cá nhân và ảnh</small></span><span aria-hidden="true">→</span></a><a href="{% url 'frontend:vehicles' %}"><span><strong>Xe được giao</strong><small>Các xe bạn được phép lái</small></span><span aria-hidden="true">→</span></a><a href="{% url 'frontend:violations' %}"><span><strong>Vi phạm của tôi</strong><small>Xem và gửi kháng cáo</small></span><span aria-hidden="true">→</span></a>{% endif %}
-</div>
-<div class="stats">{% for label, count, url in stats %}<a class="stat" href="{{ url }}"><div class="stat-top">{{ label }}</div><div class="stat-number">{{ count }}</div></a>{% endfor %}</div>
-<section class="card"><div class="card-header"><div><h2>Phiên lái gần đây</h2></div><a class="row-link" href="{% url 'frontend:sessions' %}">Xem tất cả →</a></div><div class="table-scroll" tabindex="0" role="region" aria-label="Phiên lái gần đây"><table><thead><tr><th scope="col">Tài xế</th><th scope="col">Phương tiện</th><th scope="col">Bắt đầu</th><th scope="col">Trạng thái</th></tr></thead><tbody>{% for session in sessions %}<tr><td>{% if is_admin %}<a class="row-title" href="{% url 'frontend:session-detail' session.pk %}">{{ session.assignment.driver.full_name }}</a>{% else %}{{ session.assignment.driver.full_name }}{% endif %}</td><td>{{ session.assignment.vehicle.license_plate }}</td><td>{{ session.started_at|date:'d/m/Y H:i' }}</td><td><span class="tag {% if session.status == 'STARTED' %}info{% else %}neutral{% endif %}">{% if session.status == 'STARTED' %}Đang lái{% else %}Đã kết thúc{% endif %}</span></td></tr>{% empty %}<tr><td colspan="4"><div class="empty-state"><span class="empty-symbol" aria-hidden="true">≡</span><h2>Chưa có phiên lái</h2><p>Lịch sử sẽ xuất hiện khi có chuyến đi được ghi nhận.</p></div></td></tr>{% endfor %}</tbody></table></div></section>
+<div class="page-heading"><div><h1>Tổng quan</h1><p class="subtitle">{% now "l, d/m/Y" %}</p></div><a class="button primary" href="{% url 'frontend:shift-create' %}">+ Tạo ca lái</a></div>
+<div class="home-grid"><div>
+{% include 'includes/tasks.html' with heading='Cần bạn xử lý' done='Không còn việc nào đang chờ.' %}
+<section class="card"><div class="card-header"><h2>Đang lái <span class="muted">({{ driving_count }})</span></h2><a class="row-link" href="{% url 'frontend:sessions' %}?status=STARTED&amp;view=sessions">Xem phiên lái →</a></div>
+{% if driving %}<ul class="plain-rows">{% for session in driving %}<li><a href="{% url 'frontend:session-detail' session.pk %}"><strong>{{ session.assignment.driver.full_name }}</strong><span>{{ session.vehicle.license_plate }}</span><small>từ {{ session.started_at|date:'H:i d/m' }}</small></a></li>{% endfor %}</ul>
+{% else %}<p class="card-empty">Hiện không có tài xế nào đang lái.</p>{% endif %}</section>
+</div><section class="card"><div class="card-header"><h2>Ca hôm nay <span class="muted">({{ today_count }})</span></h2><a class="row-link" href="{% url 'frontend:shifts' %}">Xem cả tuần →</a></div>
+{% if today_shifts %}{% include 'includes/shift_rows.html' with items=today_shifts %}
+{% else %}<p class="card-empty">Hôm nay chưa có ca nào.</p>{% endif %}</section></div>
 {% endblock %}

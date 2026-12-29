@@ -42,6 +42,19 @@ def shift_tone(shift, actual, now):
     return 'warn' if now < shift.end_at else 'bad'
 
 
+def calendar_items(shifts):
+    """Shifts with attendance, vehicle color and status color, ready for a template."""
+    now = timezone.now()
+    # Rank over the whole fleet keeps a vehicle's color the same in every week and filter.
+    ranks = {pk: rank % VEHICLE_COLORS for rank, pk in enumerate(Vehicle.objects.order_by('pk').values_list('pk', flat=True))}
+    items = []
+    for shift in shifts:
+        actual = attendance(shift, now)
+        items.append({'shift': shift, 'attendance': actual, 'color': ranks.get(shift.assignment.vehicle_id, 0),
+                      'tone': shift_tone(shift, actual, now)})
+    return items
+
+
 @login_required
 def calendar(request):
     try:
@@ -62,17 +75,8 @@ def calendar(request):
         scope = scope.filter(assignment__vehicle_id=vehicle_id)
     rows = scope.filter(start_at__lt=end, end_at__gt=start)
     ongoing = [{'shift': shift, 'attendance': attendance(shift)} for shift in scope.filter(trip__status='ACTIVE').order_by('start_at')[:20]]
-    now = timezone.now()
-    # Rank over the whole fleet keeps a vehicle's color the same in every week and filter.
-    ranks = {pk: rank % VEHICLE_COLORS for rank, pk in enumerate(Vehicle.objects.order_by('pk').values_list('pk', flat=True))}
-    shifts, legend = [], {}
-    for shift in rows:
-        actual = attendance(shift, now)
-        vehicle = shift.assignment.vehicle
-        color = ranks.get(vehicle.pk, 0)
-        shifts.append({'shift': shift, 'attendance': actual, 'color': color, 'tone': shift_tone(shift, actual, now)})
-        if not shift.cancelled:
-            legend[vehicle.license_plate] = color
+    shifts = calendar_items(rows)
+    legend = {item['shift'].assignment.vehicle.license_plate: item['color'] for item in shifts if not item['shift'].cancelled}
     days = []
     for offset in range(7):
         current = monday + timedelta(days=offset)
@@ -123,7 +127,7 @@ def detail(request, pk):
             management_pending_url=query_url('frontend:violations', {}, view='events', status='PENDING', shift=pk))
     second_driver = bool(shift.second_assignment_id and shift.second_assignment.driver.user_id == request.user.pk)
     trip = actual['trip']
-    return page(request, 'shift_detail.html', title=f'Ca lái #{shift.pk}', shift=shift, actual=actual,
+    return page(request, 'shift_detail.html', title=f'Ca lái #{shift.pk}', shift=shift, actual=actual, tone=shift_tone(shift, actual, timezone.now()),
                 version=revision(shift), audits=shift.audits.all() if is_admin(request.user) else [],
                 my_acknowledged_at=shift.second_acknowledged_at if second_driver else shift.acknowledged_at,
                 my_explanation=shift.second_explanation if second_driver else shift.explanation,

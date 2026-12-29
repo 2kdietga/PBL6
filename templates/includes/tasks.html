@@ -1,0 +1,7 @@
+<section class="card task-card" aria-labelledby="tasks-title">
+  <div class="card-header"><h2 id="tasks-title">{{ heading }}</h2></div>
+  {% if tasks %}<ul class="task-list">{% for task in tasks %}<li><a href="{{ task.url }}"{% if task.urgent %} class="urgent"{% endif %}>
+    <span class="task-text"><strong>{{ task.title }}</strong><small>{{ task.detail|truncatechars:140 }}</small></span>
+    {% if task.count %}<span class="task-count">{{ task.count }}</span>{% endif %}<span class="task-action">{{ task.action }} →</span></a></li>{% endfor %}</ul>
+  {% else %}<p class="all-done"><span aria-hidden="true">✓</span> {{ done }}</p>{% endif %}
+</section>

@@ -14,24 +14,23 @@
 <body{% if not user.is_authenticated %} class="guest-layout"{% endif %}>
   <a class="skip" href="#main">Đến nội dung chính</a>
   {% include 'includes/sidebar.html' %}
-  <button class="nav-backdrop" type="button" aria-label="Đóng menu" tabindex="-1" hidden></button>
   <div class="shell">
     <header class="topbar">
       <div class="topbar-start">
-        {% if user.is_authenticated %}<button class="icon-button mobile-toggle" id="menu" type="button" aria-label="Mở menu" aria-controls="sidebar" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>{% endif %}
         <a class="mobile-brand" href="{% url 'frontend:home' %}">SaveLife</a>
-        <span class="breadcrumb">{{ title }}</span>
       </div>
       <div class="topbar-right">
         {% if user.is_authenticated %}
-        <a class="account-summary" href="{% url 'frontend:password-change' %}" aria-label="Tài khoản {{ user.username }} — đổi mật khẩu"><span class="account-avatar" aria-hidden="true">{% if account_face and account_face.face_image_url %}<img src="{{ account_face.face_image_url }}" alt="" referrerpolicy="no-referrer">{% else %}{{ user.username|first|upper }}{% endif %}</span><div><strong>{{ user.username }}</strong><small>{% if is_admin %}Quản trị viên{% elif is_technician %}Nhân viên kỹ thuật{% else %}Tài xế{% endif %}</small></div></a>
-        <form method="post" action="{% url 'frontend:logout' %}">{% csrf_token %}<button class="button subtle">Đăng xuất</button></form>
+        <details class="account-menu"><summary class="account-summary" aria-label="Tài khoản {{ user.username }}"><span class="account-avatar" aria-hidden="true">{% if account_face and account_face.face_image_url %}<img src="{{ account_face.face_image_url }}" alt="" referrerpolicy="no-referrer">{% else %}{{ user.username|first|upper }}{% endif %}</span><div><strong>{{ user.username }}</strong><small>{% if is_admin %}Quản trị viên{% elif is_technician %}Nhân viên kỹ thuật{% else %}Tài xế{% endif %}</small></div></summary>
+          <div class="account-options"><a href="{% url 'frontend:password-change' %}">Đổi mật khẩu</a><form method="post" action="{% url 'frontend:logout' %}">{% csrf_token %}<button>Đăng xuất</button></form></div>
+        </details>
         {% else %}<span class="guest-caption">Quản lý vận tải</span>{% endif %}
       </div>
     </header>
     <main id="main" tabindex="-1">
       {% for message in messages %}<div class="notice flash {{ message.tags }}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}"><span>{{ message }}</span><button type="button" class="dismiss-notice" aria-label="Đóng thông báo">×</button></div>{% endfor %}
       {% if account_face_job and not is_admin %}{% include 'includes/face_job.html' with face_job=account_face_job %}{% endif %}
+      {% if section_tabs %}<nav class="section-tabs" aria-label="Các trang cùng nhóm">{% for tab in section_tabs %}{% with route='frontend:'|add:tab.route %}<a href="{% url route %}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.label }}{% if tab.count %}<span class="nav-count" title="Đang chờ xử lý">{{ tab.count }}</span>{% endif %}</a>{% endwith %}{% endfor %}</nav>{% endif %}
       {% block content %}{% endblock %}
     </main>
     {% include 'includes/footer.html' %}

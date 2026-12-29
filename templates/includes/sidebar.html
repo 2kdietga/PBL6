@@ -1,13 +1,6 @@
 <aside id="sidebar" aria-label="Menu ứng dụng">
   <a class="brand" href="{% url 'frontend:dashboard' %}"><span class="brand-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 4 6v6c0 4 8 9 8 9s8-5 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/></svg></span><span>SaveLife<small>Quản lý vận tải</small></span></a>
-  <p class="nav-label">{% if is_admin %}ĐIỀU HÀNH{% elif is_technician %}KỸ THUẬT{% else %}KHÔNG GIAN TÀI XẾ{% endif %}</p>
   <nav id="navigation" aria-label="Điều hướng chính">
-    {% if user.is_authenticated %}
-    {% for name, label in navigation %}
-      {% if is_admin and name == 'drivers' %}<p class="nav-label">QUẢN LÝ</p>{% elif is_admin and name == 'catalogs' %}<p class="nav-label">HỆ THỐNG</p>{% elif not is_admin and name == 'password-change' %}<div class="nav-divider"></div>{% endif %}
-      {% with route='frontend:'|add:name %}<a href="{% url route %}" {% if active_page == name or request.resolver_match.url_name == name %}class="active" aria-current="page"{% endif %}>{% include 'includes/nav_icon.html' %}{{ label }}</a>{% endwith %}
-    {% endfor %}
-    {% else %}<a href="{% url 'frontend:login' %}">Đăng nhập</a><a href="{% url 'frontend:register' %}">Đăng ký tài xế</a>{% endif %}
+    {% for item in navigation %}{% with route='frontend:'|add:item.route name=item.route %}<a href="{% url route %}"{% if item.active %} class="active" aria-current="page"{% endif %}>{% include 'includes/nav_icon.html' %}<span>{{ item.label }}</span>{% if item.count %}<span class="nav-count" aria-label="{{ item.count }} mục chờ xử lý">{{ item.count }}</span>{% endif %}</a>{% endwith %}{% endfor %}
   </nav>
-
 </aside>

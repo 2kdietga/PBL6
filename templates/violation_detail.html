@@ -21,12 +21,12 @@
   <div class="card-header"><h2>Thông tin vi phạm</h2>{% status_badge violation.status violation.get_status_display %}</div>
   <div class="card-body">
     <div class="detail-grid">
-      <div>Tài xế: {{ violation.session.assignment.driver.full_name }}</div>
-      <div>Phương tiện: {{ violation.session.assignment.vehicle.license_plate }}</div>
-      <div>Phiên lái: #{{ violation.session_id }}</div>
-      <div>Phát hiện lúc: {{ violation.detected_at|date:'d/m/Y H:i:s' }}</div>
-      <div>Loại vi phạm: {{ violation.violation_type.name }}</div>
-      <div>Mức độ: {{ violation.get_severity_display }}</div>
+      <div><span>Tài xế</span>{{ violation.session.assignment.driver.full_name }}</div>
+      <div><span>Phương tiện</span>{{ violation.session.assignment.vehicle.license_plate }}</div>
+      <div><span>Phiên lái</span>#{{ violation.session_id }}</div>
+      <div><span>Phát hiện lúc</span>{{ violation.detected_at|date:'d/m/Y H:i:s' }}</div>
+      <div><span>Loại vi phạm</span>{{ violation.violation_type.name }}</div>
+      <div><span>Mức độ</span>{{ violation.get_severity_display }}</div>
     </div>
     {% if violation.admin_note %}<h3>Ghi chú của quản trị viên</h3><div>{{ violation.admin_note|linebreaksbr }}</div>{% endif %}
   </div>

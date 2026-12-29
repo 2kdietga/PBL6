@@ -12,14 +12,14 @@
     {% status_badge driver.approval_status driver.get_approval_status_display %}
   </div>
   <nav class="driver-tabs" aria-label="Thông tin tài xế">
-    <a href="{% url 'frontend:shift-report' %}?driver={{ driver.pk }}">Chấp hành lịch lái ↗</a>
     <a href="?tab=overview&amp;period={{ overview.period }}" {% if driver_tab == 'overview' %}aria-current="page"{% endif %}>Tổng quan</a>
     <a href="?tab=sessions&amp;period={{ overview.period }}" {% if driver_tab == 'sessions' %}aria-current="page"{% endif %}>Phiên lái</a>
     <a href="?tab=violations&amp;period={{ overview.period }}" {% if driver_tab == 'violations' %}aria-current="page"{% endif %}>Vi phạm & kháng cáo</a>
     <a href="?tab=profile&amp;period={{ overview.period }}" {% if driver_tab == 'profile' %}aria-current="page"{% endif %}>Hồ sơ & duyệt</a>
+    <a href="{% url 'frontend:shift-report' %}?driver={{ driver.pk }}">Chấp hành lịch ↗</a>
   </nav>
   {% if driver_tab != 'profile' %}
-  <form method="get" class="driver-filter">
+  <form method="get" class="driver-filter" data-autosubmit>
     <input type="hidden" name="tab" value="{{ driver_tab }}">
     <label for="overview-period">Khoảng thống kê</label>
     <select id="overview-period" name="period">

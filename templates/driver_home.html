@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% load status_tags %}
+{% block content %}
+<div class="page-heading"><div><h1>Xin chào{% if driver %}, {{ driver.full_name }}{% endif %}</h1><p class="subtitle">{% now "l, d/m/Y" %}</p></div>{% if driver %}<span class="heading-status">Hồ sơ: {% status_badge driver.approval_status driver.get_approval_status_display %}</span>{% endif %}</div>
+<div class="home-grid"><div>
+{% include 'includes/tasks.html' with heading='Việc bạn cần làm' done='Bạn không có việc nào cần làm.' %}
+</div><section class="card"><div class="card-header"><h2>Ca sắp tới</h2><a class="row-link" href="{% url 'frontend:shifts' %}">Xem cả tuần →</a></div>
+{% if upcoming %}{% include 'includes/shift_rows.html' with items=upcoming show_date=True %}
+{% else %}<p class="card-empty">Bạn chưa có ca nào sắp tới.</p>{% endif %}</section></div>
+{% endblock %}

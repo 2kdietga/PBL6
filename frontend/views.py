@@ -25,6 +25,7 @@ from vehicles.assignment_services import revoke_driver_assignments
 from vehicles.models import Vehicle, VehicleType, DriverVehicleAssignment, Device
 from violations.models import Violation, ViolationType
 from violations.forms import ViolationTypeForm
+from .navigation import navigation_context
 from .forms import RegisterForm, ProfileForm, LicenseForm, VehicleForm, VehicleTypeForm, AssignmentForm, DeviceForm, ChangePasswordForm
 
 
@@ -41,37 +42,8 @@ def admin_required(view):
     return wrapped
 
 
-ADMIN_MENU = [
-    ('dashboard', 'Tổng quan'), ('shifts', 'Lịch lái'), ('assignments', 'Phân công'), ('sessions', 'Phiên lái'),
-    ('violations', 'Vi phạm'), ('appeals', 'Kháng cáo'),
-    ('drivers', 'Tài xế'), ('vehicles', 'Phương tiện'), ('devices', 'Thiết bị'),
-    ('catalogs', 'Loại xe'), ('violation-types', 'Loại vi phạm'), ('ota', 'Phiên bản phần mềm'),
-    ('password-change', 'Đổi mật khẩu'),
-]
-DRIVER_MENU = [('dashboard', 'Tổng quan'), ('profile', 'Hồ sơ cá nhân'), ('license', 'Giấy phép lái xe'), ('vehicles', 'Xe được giao'), ('shifts', 'Lịch lái'), ('sessions', 'Phiên lái của tôi'), ('violations', 'Vi phạm của tôi'), ('appeals', 'Kháng cáo'), ('password-change', 'Đổi mật khẩu')]
-TECHNICIAN_MENU = [('ota', 'Phiên bản phần mềm'), ('password-change', 'Đổi mật khẩu')]
-
-
-def navigation_for(user):
-    if is_admin(user):
-        return ADMIN_MENU
-    return TECHNICIAN_MENU if getattr(user, 'role', '') == 'TECHNICIAN' else DRIVER_MENU
-
-
 def page(request, template, **context):
-    admin = is_admin(request.user)
-    current = request.resolver_match.url_name
-    if current in ('iot', 'iot-detail'):
-        current = 'devices'
-    active = {'home': 'dashboard', 'driver-detail': 'drivers', 'driver-action': 'drivers',
-              'violation-detail': 'violations', 'violation-review': 'violations', 'session-detail': 'sessions', 'face': 'profile',
-              'appeal-submit': 'violations', 'appeal-review': 'appeals', 'shift-create': 'shifts', 'shift-edit': 'shifts', 'shift-detail': 'shifts', 'shift-action': 'shifts', 'shift-report': 'shifts', 'device-key': 'devices'}.get(current, current)
-    if current in ('create', 'edit'):
-        active = request.resolver_match.kwargs.get('key', current)
-    if current.startswith('ota'):
-        active = 'ota'
-    context.update(is_admin=admin, is_technician=getattr(request.user, 'role', '') == 'TECHNICIAN',
-                   navigation=navigation_for(request.user), active_page=active)
+    context.update(navigation_context(request, admin=is_admin(request.user)))
     return render(request, template, context)
 
 
@@ -97,10 +69,7 @@ class ChangePassword(PasswordChangeView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        admin = is_admin(self.request.user)
-        context.update(title='Đổi mật khẩu', is_admin=admin,
-                       is_technician=self.request.user.role == 'TECHNICIAN',
-                       navigation=navigation_for(self.request.user))
+        context.update(title='Đổi mật khẩu', **navigation_context(self.request, admin=is_admin(self.request.user)))
         return context
 
     def form_valid(self, form):
@@ -137,23 +106,12 @@ def scoped(request, model):
 
 @login_required
 def dashboard(request):
-    vehicles, sessions = scoped(request, Vehicle), scoped(request, DrivingSession)
-    session_counts = sessions.aggregate(
-        started=Count('pk', filter=Q(status=DrivingSession.Status.STARTED)),
-        ended=Count('pk', filter=Q(status=DrivingSession.Status.ENDED)),
-    )
-    stats = [
-        ('Phương tiện', vehicles.count(), reverse('frontend:vehicles')),
-        ('Phiên đang lái', session_counts['started'], reverse('frontend:sessions') + '?status=STARTED'),
-        ('Phiên đã kết thúc', session_counts['ended'], reverse('frontend:sessions') + '?status=ENDED'),
-    ]
-    pending_profiles = pending_violations = 0
+    from .home import admin_home, driver_home
     if is_admin(request.user):
-        pending_profiles = DriverProfile.objects.filter(approval_status='PENDING').count()
-        pending_violations = Violation.objects.filter(status=Violation.Status.PENDING).count()
-    return page(request, 'dashboard.html', title='Tổng quan', stats=stats,
-                pending_profiles=pending_profiles, pending_violations=pending_violations,
-                sessions=sessions.select_related('assignment__driver', 'assignment__vehicle').order_by('-started_at')[:10])
+        return page(request, 'dashboard.html', title='Tổng quan', **admin_home(request.user))
+    if request.user.role == 'TECHNICIAN':
+        return redirect('frontend:ota')
+    return page(request, 'driver_home.html', title='Tổng quan', **driver_home(request.user))
 
 
 ENTITIES = {
@@ -179,6 +137,12 @@ def cells(key, obj):
     return [obj.pk, obj.assignment.driver.full_name, obj.assignment.vehicle.license_plate, display_date(obj.started_at), display_date(obj.ended_at), status_badge(obj.status, obj.get_status_display())]
 
 
+def driver_url(driver):
+    """Open a waiting profile where it is reviewed, any other on its overview."""
+    url = reverse('frontend:driver-detail', args=[driver.pk])
+    return url + '?tab=profile' if driver.approval_status == 'PENDING' else url
+
+
 @login_required
 def listing(request, key):
     if key == 'sessions' and is_admin(request.user):
@@ -202,7 +166,7 @@ def listing(request, key):
     pagination = Paginator(rows.select_related().order_by('-pk'), 20).get_page(request.GET.get('page'))
     result = []
     for obj in pagination:
-        url = reverse('frontend:driver-detail', args=[obj.pk]) if key == 'drivers' else reverse('frontend:edit', args=[key, obj.pk]) if form and is_admin(request.user) else ''
+        url = driver_url(obj) if key == 'drivers' else reverse('frontend:edit', args=[key, obj.pk]) if form and is_admin(request.user) else ''
         result.append({'id': obj.pk, 'cells': cells(key, obj), 'url': url})
     return page(request, 'list.html', title=title, key=key, columns=columns, rows=result, pagination=pagination, query=query, choices=choices, selected_status=state, can_add=bool(form and is_admin(request.user)), can_bulk_delete=bool(key == 'catalogs' and is_admin(request.user)))
 

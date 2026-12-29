@@ -1,0 +1,4 @@
+<ul class="shift-rows">{% for item in items %}<li><a class="vehicle-{{ item.color }}" href="{% url 'frontend:shift-detail' item.shift.pk %}">
+  <span class="shift-when">{% if show_date %}<small>{{ item.shift.start_at|date:'l, d/m' }}</small>{% endif %}<strong>{{ item.shift.start_at|date:'H:i' }} – {{ item.shift.end_at|date:'H:i' }}</strong></span>
+  <span class="shift-who"><span class="shift-plate">{{ item.shift.assignment.vehicle.license_plate }}</span>{% if is_admin or item.shift.second_assignment_id %}<small>{{ item.shift.assignment.driver.full_name }}{% if item.shift.second_assignment_id %} / {{ item.shift.second_assignment.driver.full_name }}{% endif %}</small>{% endif %}</span>
+  <span class="tag {{ item.tone }}">{{ item.attendance.label }}</span></a></li>{% endfor %}</ul>
