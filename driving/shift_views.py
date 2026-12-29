@@ -25,6 +25,23 @@ def visible(user):
     return rows if is_admin(user) else rows.filter(Q(assignment__driver__user=user) | Q(second_assignment__driver__user=user))
 
 
+VEHICLE_COLORS = 8  # .vehicle-0 … .vehicle-7 in ui.css
+DECISION_TONES = {'ON_TIME': 'good', 'LATE': 'warn', 'ABSENT': 'bad', 'EXCUSED': 'neutral'}
+
+
+def shift_tone(shift, actual, now):
+    """Tag color matching the label chosen by attendance()."""
+    if shift.cancelled or shift.closed_at:
+        return 'neutral'
+    if shift.decision:
+        return DECISION_TONES.get(shift.decision, 'neutral')
+    if actual['first']:
+        return DECISION_TONES[actual['punctuality']]
+    if now < shift.start_at:
+        return 'info'
+    return 'warn' if now < shift.end_at else 'bad'
+
+
 @login_required
 def calendar(request):
     try:
@@ -45,15 +62,26 @@ def calendar(request):
         scope = scope.filter(assignment__vehicle_id=vehicle_id)
     rows = scope.filter(start_at__lt=end, end_at__gt=start)
     ongoing = [{'shift': shift, 'attendance': attendance(shift)} for shift in scope.filter(trip__status='ACTIVE').order_by('start_at')[:20]]
-    shifts = [(shift, attendance(shift)) for shift in rows]
+    now = timezone.now()
+    # Rank over the whole fleet keeps a vehicle's color the same in every week and filter.
+    ranks = {pk: rank % VEHICLE_COLORS for rank, pk in enumerate(Vehicle.objects.order_by('pk').values_list('pk', flat=True))}
+    shifts, legend = [], {}
+    for shift in rows:
+        actual = attendance(shift, now)
+        vehicle = shift.assignment.vehicle
+        color = ranks.get(vehicle.pk, 0)
+        shifts.append({'shift': shift, 'attendance': actual, 'color': color, 'tone': shift_tone(shift, actual, now)})
+        if not shift.cancelled:
+            legend[vehicle.license_plate] = color
     days = []
     for offset in range(7):
         current = monday + timedelta(days=offset)
         days.append({'date': current, 'today': current == timezone.localdate(),
-                     'items': [{'shift': s, 'attendance': a} for s, a in shifts
-                               if timezone.localtime(s.start_at).date() <= current <= timezone.localtime(s.end_at-timedelta(microseconds=1)).date()]})
+                     'items': [item for item in shifts
+                               if timezone.localtime(item['shift'].start_at).date() <= current
+                               <= timezone.localtime(item['shift'].end_at-timedelta(microseconds=1)).date()]})
     return page(request, 'shift_calendar.html', title='Lịch lái', days=days, week=monday,
-        ongoing=ongoing,
+        ongoing=ongoing, legend=sorted(legend.items()),
         previous=monday-timedelta(days=7), next_week=monday+timedelta(days=7),
         drivers=DriverProfile.objects.order_by('full_name') if is_admin(request.user) else [],
         vehicles=Vehicle.objects.filter(driver_assignments__driver__user=request.user).distinct() if not is_admin(request.user) else Vehicle.objects.order_by('license_plate'),
